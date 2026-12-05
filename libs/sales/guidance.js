@@ -83,7 +83,7 @@ export function buildSalesGuidance(counts, { indeedReady = false, searchProvider
       detail: counts.salesAgents > 0 ? "A Sales agent is set up." : "Optional. The agent runs the steps for you and asks before sending.",
       done: counts.salesAgents > 0,
       optional: true,
-      href: "/dashboard/agents",
+      href: "/dashboard/sales/campaigns",
       cta: "Set up",
     },
   ];

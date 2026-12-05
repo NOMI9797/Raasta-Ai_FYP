@@ -73,6 +73,7 @@ npm run sync:mediapipe # once: puts the camera-tracking runtime and face model u
 | Hiring APIs | `app/api/hiring/**` |
 | Public apply form | `app/apply/[jobId]/page.js`, `app/api/hiring/apply/[jobId]/route.js` |
 | Recruiter UI | `app/dashboard/recruiter/**`, sidebar `components/layout/Sidebar.js` |
+| Sales campaign workspace (one page per campaign: funnel, Next line, tabs Overview · 1-7 steps · Activity; agent inside the campaign; sidebar Campaigns / Inbox / Meetings / Approvals) | `app/dashboard/sales/campaigns/[campaignId]/page.js`, `components/sales/workspace/`, `libs/sales/campaign-{summary,activity,workspace}.js`, links via `campaignHref()` in `libs/sales/stages.js`; old step pages redirect (`StepRedirect.js`) |
 | Sales conversations & meetings | Replies read over IMAP (`libs/sales/inbox/`), answered from the knowledge base (`libs/sales/conversation/`: read, decide, compose, reply), follow-ups and meeting booking (`libs/sales/meetings/`: slots, ICS, settings); agent step `libs/sales/agent/conversations.js`; pages `app/dashboard/sales/{conversations,meetings}/` |
 | Rozee.pk lead search | `libs/sales/rozee-search.js`: job posts through a web search engine (Serper / DuckDuckGo), because Rozee.pk blocks automated browsers; used by `libs/platforms/rozee.js` `search()` and the sales agent |
 | Sales knowledge base (RAG) | `libs/sales/knowledge/` (chunk, local embeddings, pgvector + keyword hybrid search, grounded answers); page `app/dashboard/sales/knowledge/` |

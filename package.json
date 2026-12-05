@@ -35,6 +35,7 @@
     "test:sales:results": "tsx --test tests/sales/8-results.test.js",
     "test:sales:knowledge": "tsx --test tests/sales/knowledge-base.test.js",
     "test:sales:agent": "tsx --test tests/sales/sales-agent.test.js",
+    "test:sales:workspace": "tsx --test tests/sales/campaign-workspace.test.js",
     "test:sales:live": "RUN_LIVE_TESTS=1 tsx --test tests/sales/live-services.test.js",
     "setup:indeed": "python3 -m venv services/indeed-search/.venv && services/indeed-search/.venv/bin/pip install -r services/indeed-search/requirements.txt"
   },

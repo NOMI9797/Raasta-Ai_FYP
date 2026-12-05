@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useDialog } from "@/components/ui/DialogProvider";
 import { OUTREACH_FILTERS, OUTREACH_STATUS } from "@/libs/sales/outreach-status";
-import { stageHref } from "@/libs/sales/stages";
+import { campaignHref, stageHref } from "@/libs/sales/stages";
 
 const STATUS_STYLE = {
   not_written: { label: "Not written", tone: "badge-ghost" },
@@ -99,10 +99,10 @@ function NextStep({ row, campaignId, platform }) {
         : <span className="text-xs text-base-content/50">No more follow-ups</span>;
     case "replied":
     case "closed":
-      return <Link href={`/dashboard/sales/conversations?lead=${row.leadId}`} className="link link-primary text-xs inline-flex items-center gap-1"><MessagesSquare className="h-3 w-3" /> Open conversation</Link>;
+      return <Link href={campaignHref(campaignId, "conversations", { lead: row.leadId })} className="link link-primary text-xs inline-flex items-center gap-1"><MessagesSquare className="h-3 w-3" /> Open conversation</Link>;
     case "meeting":
       return (
-        <Link href="/dashboard/sales/meetings" className="link link-success text-xs inline-flex items-center gap-1">
+        <Link href={campaignHref(campaignId, "meetings")} className="link link-success text-xs inline-flex items-center gap-1">
           <CalendarCheck className="h-3 w-3" />
           {row.meeting?.startAt ? new Date(row.meeting.startAt).toLocaleString("en-GB", { timeZone: row.meeting.timezone, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "Meeting"}
         </Link>
@@ -211,7 +211,7 @@ export default function CompanyOutreachBoard({ campaignId, platform }) {
             <div className="flex items-center gap-2 rounded-lg border border-base-300 bg-base-200/50 px-4 py-2 text-sm">
               <Bot className="h-4 w-4 text-primary" />
               <span className="flex-1">The Sales agent is working this campaign ({agent.mode === "autopilot" ? "Auto" : "Semi-auto"}, {agent.status}). Its emails show here too; anything you send here, it won&apos;t send again.</span>
-              <Link href="/dashboard/agents" className="link link-primary text-xs">Open agent</Link>
+              <Link href={campaignHref(campaignId)} className="link link-primary text-xs">Open agent</Link>
             </div>
           )}
         </div>

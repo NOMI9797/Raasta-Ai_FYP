@@ -9,6 +9,7 @@ import { sendSalesEmail, testRecipient } from "../send/email";
 import { canBook, confirmMeeting, meetingInvite, offerSlots, openMeetingFor, proposeMeeting } from "../meetings/store";
 import { zonedTime } from "../meetings/slots";
 import { CONVERSATION_STATUS, INTENT_LABELS } from "./status";
+import { campaignHref } from "../stages";
 import { linkedinAddress, nextFollowUpAt, recordOutbound, replySubject, threadReferences } from "./thread";
 import { REPLY_ESCALATION, REPLY_PLAN, planReply, proposedTime, replyAddress } from "./decide";
 import { readReply } from "./read-reply";
@@ -140,8 +141,9 @@ export async function markInboundHandled(inbound, { intent = null, reading = nul
 /**
  * Send a reply or follow-up draft, then book or offer the meeting it carries and move the
  * conversation on. Throws when sending fails (a meeting it confirmed goes back to offered).
+ * `bookedBy`: "agent" when the agent sends it (approved or not), "user" when you send it yourself.
  */
-export async function sendDraft({ draft, lead, thread, settings, senderName }, deps = {}) {
+export async function sendDraft({ draft, lead, thread, settings, senderName, bookedBy = "agent" }, deps = {}) {
   const database = deps.database || db;
   const now = deps.now || new Date();
   const emailFn = deps.emailFn || sendSalesEmail;
@@ -154,7 +156,7 @@ export async function sendDraft({ draft, lead, thread, settings, senderName }, d
   let meeting = null;
   let calendar = null;
   if (meta.plan === REPLY_PLAN.CONFIRM && meta.meetingStart) {
-    meeting = await confirmMeeting({ lead, start: meta.meetingStart, settings, attendee: meta.attendee, conversationMessageId: draft.id }, { database, now });
+    meeting = await confirmMeeting({ lead, start: meta.meetingStart, settings, attendee: meta.attendee, conversationMessageId: draft.id, bookedBy }, { database, now });
     // LinkedIn can't carry a calendar invite: the message itself has the time and the link
     if (!onLinkedIn) calendar = meetingInvite(meeting, {
       organizer: { name: settings.companyName || senderName, email: process.env.SENDER_EMAIL },
@@ -202,7 +204,7 @@ export async function sendDraft({ draft, lead, thread, settings, senderName }, d
       type: NOTIFICATION_TYPES.MEETING_BOOKED,
       title: `Meeting booked with ${who(lead)}`,
       body: `${meeting.title}, ${new Date(meeting.startAt).toLocaleString("en-GB", { timeZone: settings.timezone, dateStyle: "medium", timeStyle: "short" })}`,
-      link: "/dashboard/sales/meetings",
+      link: lead.campaignId ? campaignHref(lead.campaignId, "meetings") : "/dashboard/sales/meetings",
     });
   }
   return { sent, meeting };

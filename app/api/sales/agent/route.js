@@ -9,16 +9,21 @@ import { hunterEnabled, searchProviderName } from "@/libs/sales/company-research
 import { describePolicy, DEFAULTS } from "@/libs/sales/agent/policy";
 import { SALES_STEPS } from "@/libs/sales/agent/sales-agent";
 
-// GET /api/sales/agent — the Sales agent page: how sending and research are set up, the policy per mode,
+// GET /api/sales/agent?campaign= — the Sales agent (one campaign's runs, or all): how sending and research are set up, the policy per mode,
 // and the user's sales runs with their steps (admins see every run)
 export const GET = withAuth(async (request, { user }) => {
   try {
     const isAdmin = user.role === "admin";
+    const campaignId = new URL(request.url).searchParams.get("campaign");
     const runs = await db
       .select({ run: agentRuns, campaignName: campaigns.name })
       .from(agentRuns)
       .leftJoin(campaigns, eq(campaigns.id, agentRuns.campaignId))
-      .where(isAdmin ? eq(agentRuns.pipelineType, SALES_PIPELINE) : and(eq(agentRuns.pipelineType, SALES_PIPELINE), eq(agentRuns.userId, user.id)))
+      .where(and(
+        eq(agentRuns.pipelineType, SALES_PIPELINE),
+        isAdmin ? undefined : eq(agentRuns.userId, user.id),
+        campaignId ? eq(agentRuns.campaignId, campaignId) : undefined,
+      ))
       .orderBy(desc(agentRuns.createdAt))
       .limit(30);
 

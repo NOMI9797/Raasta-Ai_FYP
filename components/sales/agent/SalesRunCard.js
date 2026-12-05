@@ -8,6 +8,7 @@ import {
   Linkedin, MailCheck, MessagesSquare, Pause, Play, Square, XCircle,
 } from "lucide-react";
 import { useDialog } from "@/components/ui/DialogProvider";
+import { campaignHref } from "@/libs/sales/stages";
 
 const MODE_LABEL = { assisted: "Semi-auto", autopilot: "Auto" };
 const RUN_STATUS = {
@@ -278,7 +279,7 @@ export default function SalesRunCard({ run, stepLabels, onChanged, onOpenApprova
           <p className="flex items-start gap-1.5 text-xs text-base-content/60">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
             {counts.needs_contact} {counts.needs_contact === 1 ? "company has" : "companies have"} no email or LinkedIn contact: nothing was written.
-            <Link href={`/dashboard/sales/messages?campaign=${run.campaignId}&view=no_contact`} className="link link-primary">Move them to Email or LinkedIn</Link>
+            <Link href={campaignHref(run.campaignId, "messages", { view: "no_contact" })} className="link link-primary">Move them to Email or LinkedIn</Link>
           </p>
         )}
         {counts.blocked > 0 && r.blocked && (
@@ -306,10 +307,10 @@ export default function SalesRunCard({ run, stepLabels, onChanged, onOpenApprova
           </button>
         )}
         {conv.total > 0 && (
-          <Link href="/dashboard/sales/conversations" className="btn btn-ghost btn-xs gap-1 !normal-case"><MessagesSquare className="h-3.5 w-3.5" /> Conversations</Link>
+          <Link href={campaignHref(run.campaignId, "conversations")} className="btn btn-ghost btn-xs gap-1 !normal-case"><MessagesSquare className="h-3.5 w-3.5" /> Conversations</Link>
         )}
         {conv.meetings > 0 && (
-          <Link href="/dashboard/sales/meetings" className="btn btn-ghost btn-xs gap-1 !normal-case"><CalendarCheck className="h-3.5 w-3.5" /> Meetings</Link>
+          <Link href={campaignHref(run.campaignId, "meetings")} className="btn btn-ghost btn-xs gap-1 !normal-case"><CalendarCheck className="h-3.5 w-3.5" /> Meetings</Link>
         )}
       </footer>
       {showLog && (

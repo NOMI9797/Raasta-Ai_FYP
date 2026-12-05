@@ -1,4 +1,6 @@
-// The sales pipeline as ordered steps. Sidebar, step pages and the setup guide all read this list.
+// The sales pipeline as ordered steps. A campaign is created first (the campaigns list); every other
+// step is a tab of that campaign's workspace (/dashboard/sales/campaigns/[id]?tab=…), so the manual work
+// and the agent's work on a campaign are always in the same place. The setup guide reads this list too.
 
 export const SALES_STAGES = [
   {
@@ -73,13 +75,44 @@ export function nextStage(key) {
   return i >= 0 ? SALES_STAGES[i + 1] || null : null;
 }
 
-/** Link to a stage page, keeping the selected campaign and platform. */
+export const CAMPAIGNS_PATH = "/dashboard/sales/campaigns";
+// Pages that cover every campaign at once
+export const SALES_INBOX_PATH = "/dashboard/sales/conversations";
+export const SALES_MEETINGS_PATH = "/dashboard/sales/meetings";
+export const SALES_APPROVALS_PATH = "/dashboard/sales/approvals";
+
+/** The campaign's steps, as workspace tabs numbered from 1 (creating the campaign comes before them). */
+export const CAMPAIGN_STEPS = SALES_STAGES.filter((s) => s.key !== "campaigns").map((s, i) => ({ ...s, step: i + 1 }));
+
+/** Workspace tabs: an overview first, the steps in order, then the timeline of everything that happened. */
+export const CAMPAIGN_TABS = [
+  { key: "overview", label: "Overview", summary: "Where the campaign stands, what to do next, and its agent." },
+  ...CAMPAIGN_STEPS,
+  { key: "activity", label: "Activity", summary: "Everything that happened in this campaign: what you did, what the agent did and how leads answered." },
+];
+
+export function getCampaignTab(key) {
+  return CAMPAIGN_TABS.find((t) => t.key === key) || null;
+}
+
+/** Link to a tab of one campaign's workspace. Extra values (lead, view…) are added to the query. */
+export function campaignHref(campaignId, tab = "overview", { platform, ...extra } = {}) {
+  if (!campaignId) return CAMPAIGNS_PATH;
+  const params = new URLSearchParams();
+  if (tab && tab !== "overview") params.set("tab", tab);
+  if (platform) params.set("platform", platform);
+  Object.entries(extra).forEach(([k, v]) => v != null && v !== "" && params.set(k, v));
+  const query = params.toString();
+  return `${CAMPAIGNS_PATH}/${campaignId}${query ? `?${query}` : ""}`;
+}
+
+/**
+ * Link to a step. With a campaign it opens that tab of the campaign's workspace; without one it opens
+ * the step's old address, which picks the last campaign used (or the campaigns list).
+ */
 export function stageHref(key, { campaignId, platform } = {}) {
   const stage = getStage(key);
-  if (!stage) return "/dashboard/sales/campaigns";
-  const params = new URLSearchParams();
-  if (campaignId) params.set("campaign", campaignId);
-  if (platform) params.set("platform", platform);
-  const query = params.toString();
-  return query ? `${stage.href}?${query}` : stage.href;
+  if (!stage || key === "campaigns") return CAMPAIGNS_PATH;
+  if (campaignId) return campaignHref(campaignId, key, { platform });
+  return stage.href;
 }

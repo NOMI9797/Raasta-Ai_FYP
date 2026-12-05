@@ -12,7 +12,9 @@ import { fillPlaceholders, followUpPrompt, replyPrompt } from "../../libs/sales/
 import { planReply, proposedTime, REPLY_ESCALATION, REPLY_PLAN, replyAddress } from "../../libs/sales/conversation/decide";
 import { normaliseReading, readReplyPrompt } from "../../libs/sales/conversation/read-reply";
 import { CONVERSATION_STATUS, INTENT } from "../../libs/sales/conversation/status";
-import { nextFollowUpAt, recordOutbound, replySubject, threadReferences } from "../../libs/sales/conversation/thread";
+import { nextFollowUpAt, recordOutbound, replySubject, threadReferences, loadThread } from "../../libs/sales/conversation/thread";
+import { sendDraft } from "../../libs/sales/conversation/reply";
+import { getSalesSettings } from "../../libs/sales/meetings/settings";
 import { isIgnorable, matchReply, normaliseSubject, parseIdList, stripQuotedReply } from "../../libs/sales/inbox/match";
 import { recordReply, syncSalesInbox, wakeForReply } from "../../libs/sales/inbox/sync";
 import { findConversation, lastIsOurs, newInbound, syncLinkedInReplies } from "../../libs/sales/linkedin-inbox";
@@ -477,6 +479,27 @@ describe("Conversations end to end (database)", () => {
     assert.equal(meeting.status, "confirmed");
     assert.equal(meeting.startAt.toISOString(), new Date(meeting.proposedSlots[1].start).toISOString(), "the slot they picked");
     assert.equal((await getLead(lead.id)).conversationStatus, "meeting_booked");
+    assert.equal(meeting.bookedBy, "agent", "the agent booked it");
+  });
+
+  test("By hand: a meeting confirmation you send yourself is booked by you, not the agent", async (t) => {
+    // found in the end-to-end run: Send on a drafted confirmation showed "Booked by the agent"
+    if (!ready) return t.skip("database not reachable");
+    const campaign = await createCampaign(user.id, { name: "Booked by hand test" });
+    const { lead, outreach } = await emailedLead(campaign, "Hand Made");
+    const start = new Date(`${DAY}T06:30:00Z`);
+    const [draft] = await db.insert(conversationMessages).values({
+      userId: user.id, leadId: lead.id, campaignId: campaign.id, direction: "out", channel: "email", kind: "reply", status: "draft",
+      toAddress: outreach.toAddress, subject: replySubject([outreach]), body: "Hi Ali,\n\n{{MEETING}}\n\nNouman",
+      meta: { plan: REPLY_PLAN.CONFIRM, meetingStart: start.toISOString(), nextStatus: CONVERSATION_STATUS.MEETING_BOOKED, attendee: { name: "Ali", email: outreach.toAddress } },
+    }).returning();
+    const email = fakeEmail();
+    const settings = await getSalesSettings(user.id);
+    await sendDraft({ draft, lead, thread: await loadThread(lead.id), settings, senderName: "Nouman", bookedBy: "user" }, { emailFn: email.send, notifyFn: fakeNotify().fn });
+
+    assert.equal(email.sent.length, 1);
+    const meeting = await meetingOf(lead.id);
+    assert.deepEqual([meeting.status, meeting.bookedBy, meeting.startAt.toISOString()], ["confirmed", "user", start.toISOString()]);
   });
 
   test("Auto still asks a person about discounts and about anything the knowledge base doesn't cover", async (t) => {

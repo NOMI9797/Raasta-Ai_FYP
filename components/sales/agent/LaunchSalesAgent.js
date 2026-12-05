@@ -10,12 +10,12 @@ const MODES = [
   { value: "full_auto", key: "autopilot", label: "Auto", hint: "Sends on its own, within the daily limits" },
 ];
 
-/** Start the sales agent on a campaign. */
-export default function LaunchSalesAgent({ setup, defaults, onStarted }) {
+/** Start the sales agent on a campaign. With `campaignId` the campaign is fixed (campaign workspace). */
+export default function LaunchSalesAgent({ setup, defaults, onStarted, campaignId: fixedCampaignId = null, bare = false }) {
   const [campaigns, setCampaigns] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [form, setForm] = useState({
-    campaignId: "",
+    campaignId: fixedCampaignId || "",
     mode: "semi_auto",
     dailyEmailCap: defaults?.dailyEmailCap ?? 20,
     minFitScore: defaults?.minFitScore ?? 50,
@@ -85,22 +85,24 @@ export default function LaunchSalesAgent({ setup, defaults, onStarted }) {
   const research = setup?.research;
 
   return (
-    <form onSubmit={start} className="rounded-xl border border-base-300 bg-base-100 p-5 space-y-5">
-      <div className="flex items-center gap-2">
-        <Bot className="h-5 w-5 text-primary" />
-        <h2 className="font-semibold">Start the sales agent</h2>
-      </div>
+    <form onSubmit={start} className={bare ? "space-y-5" : "rounded-xl border border-base-300 bg-base-100 p-5 space-y-5"}>
+      {!bare && (
+        <div className="flex items-center gap-2">
+          <Bot className="h-5 w-5 text-primary" />
+          <h2 className="font-semibold">Start the sales agent</h2>
+        </div>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2">
         <label className="form-control">
           <span className="label-text text-xs mb-1">Campaign</span>
-          <select className="select select-bordered select-sm" value={form.campaignId} onChange={(e) => set("campaignId", e.target.value)} required>
-            {campaigns.length === 0 && <option value="">No campaigns yet</option>}
+          <select className="select select-bordered select-sm" value={form.campaignId} onChange={(e) => set("campaignId", e.target.value)} required disabled={Boolean(fixedCampaignId)}>
+            {campaigns.length === 0 && <option value="">{fixedCampaignId ? "Loading…" : "No campaigns yet"}</option>}
             {campaigns.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
-          {campaigns.length === 0 && <Link href="/dashboard/sales/campaigns" className="link link-primary text-xs mt-1">Create a campaign</Link>}
+          {campaigns.length === 0 && !fixedCampaignId && <Link href="/dashboard/sales/campaigns" className="link link-primary text-xs mt-1">Create a campaign</Link>}
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="form-control">
@@ -135,7 +137,7 @@ export default function LaunchSalesAgent({ setup, defaults, onStarted }) {
         <label className={`flex items-center gap-2 text-sm ${takesBoard ? "cursor-pointer" : "opacity-50"}`}>
           <input type="checkbox" className="checkbox checkbox-sm" disabled={!takesBoard} checked={form.searchOn && takesBoard} onChange={(e) => set("searchOn", e.target.checked)} />
           <Search className="h-4 w-4" /> Find new companies that are hiring first
-          {!takesBoard && <span className="text-xs">(this campaign doesn&apos;t take Indeed or Rozee.pk leads)</span>}
+          {campaign && !takesBoard && <span className="text-xs">(this campaign doesn&apos;t take Indeed or Rozee.pk leads)</span>}
         </label>
         {form.searchOn && takesBoard && (
           <div className="space-y-3">
@@ -176,8 +178,13 @@ export default function LaunchSalesAgent({ setup, defaults, onStarted }) {
         <span className="label-text text-xs mb-1">LinkedIn account (for LinkedIn leads; not tested yet)</span>
         <select className="select select-bordered select-sm" value={form.accountId} onChange={(e) => set("accountId", e.target.value)}>
           <option value="">None: companies with an email are emailed; the rest wait for LinkedIn</option>
-          {accounts.map((a) => (
-            <option key={a.dbId || a.id} value={a.dbId || a.id}>{a.name || a.email}</option>
+          {/* Accounts are shared in the team: yours first, then the ones others connected */}
+          {[["Your accounts", accounts.filter((a) => a.mine)], ["Shared by your team", accounts.filter((a) => !a.mine)]].map(([label, list]) => list.length > 0 && (
+            <optgroup key={label} label={label}>
+              {list.map((a) => (
+                <option key={a.dbId || a.id} value={a.dbId || a.id}>{a.name || a.email}</option>
+              ))}
+            </optgroup>
           ))}
         </select>
       </label>

@@ -9,6 +9,7 @@ import {
 import { useDialog } from "@/components/ui/DialogProvider";
 import { CONVERSATION_STATUS, INTENT_LABELS, conversationLabel } from "@/libs/sales/conversation/status";
 import { REPLY_ESCALATION_LABELS } from "@/libs/sales/conversation/decide";
+import { campaignHref } from "@/libs/sales/stages";
 
 const KIND_LABEL = { outreach: "First email", reply: "Reply", follow_up: "Follow-up" };
 const AVATAR_TONES = ["bg-indigo-100 text-indigo-700", "bg-sky-100 text-sky-700", "bg-emerald-100 text-emerald-700", "bg-amber-100 text-amber-800", "bg-rose-100 text-rose-700", "bg-violet-100 text-violet-700", "bg-teal-100 text-teal-700"];
@@ -144,7 +145,7 @@ function MeetingBanner({ meeting }) {
   const fmt = (d) => new Date(d).toLocaleString("en-GB", { timeZone: tz, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const confirmed = meeting.status === "confirmed";
   return (
-    <a href="/dashboard/sales/meetings" className={`flex items-center gap-3 border-b px-5 py-2.5 text-sm transition-colors ${confirmed ? "border-success/20 bg-success/[0.07] hover:bg-success/10" : "border-warning/20 bg-warning/[0.07] hover:bg-warning/10"}`}>
+    <a href={meeting.campaignId ? campaignHref(meeting.campaignId, "meetings") : "/dashboard/sales/meetings"} className={`flex items-center gap-3 border-b px-5 py-2.5 text-sm transition-colors ${confirmed ? "border-success/20 bg-success/[0.07] hover:bg-success/10" : "border-warning/20 bg-warning/[0.07] hover:bg-warning/10"}`}>
       <CalendarCheck className={`h-4 w-4 ${confirmed ? "text-success" : "text-warning"}`} />
       <span className="flex-1">
         {confirmed ? <><span className="font-semibold">Meeting booked</span> · {fmt(meeting.startAt)} ({tz})</>
@@ -312,7 +313,13 @@ export default function ConversationThread({ leadId, onChanged }) {
         <footer className="shrink-0 border-t border-base-300 bg-base-100 px-5 py-3">
           {lastIsTheirs && (
             <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1 text-warning"><AlertTriangle className="h-3.5 w-3.5" /> {lastIn?.handledAt ? "Their reply hasn't been answered" : "The agent answers this on its next run, or answer now"}</span>
+              <span className="inline-flex items-center gap-1 text-warning"><AlertTriangle className="h-3.5 w-3.5" /> {lastIn?.handledAt
+                  ? "Their reply hasn't been answered"
+                  : data?.agent === "working"
+                    ? "The agent answers this on its next run, or answer now"
+                    : data?.agent === "paused"
+                      ? "The agent is paused: answer it yourself, or resume the agent"
+                      : "No agent is working on this campaign: answer it yourself"}</span>
               <span className="flex-1" />
               <button className="btn btn-primary btn-xs gap-1" disabled={Boolean(busy)} onClick={draftWithAi}>
                 {busy === "ai" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />} Write a reply with AI

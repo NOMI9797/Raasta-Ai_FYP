@@ -12,7 +12,7 @@ import CreateCampaignModal from "@/app/dashboard/campaigns/components/CreateCamp
 import EditCampaignModal from "@/app/dashboard/campaigns/components/EditCampaignModal";
 import { useCampaigns } from "@/app/dashboard/campaigns/hooks/useCampaigns";
 import { PLATFORM_META } from "@/libs/platforms/meta";
-import { stageHref } from "@/libs/sales/stages";
+import { campaignHref } from "@/libs/sales/stages";
 
 const STATUS = {
   draft: { label: "Draft", dot: "bg-slate-400", text: "text-base-content/60" },
@@ -79,8 +79,8 @@ function CampaignCard({ campaign, numbers, onOpen, onEdit, onDelete, deleting })
                 <button className="fixed inset-0 z-10 cursor-default" aria-label="Close menu" onClick={() => setMenu(false)} />
                 <ul className="absolute right-0 z-20 mt-1 w-44 overflow-hidden rounded-lg border border-base-300 bg-base-100 py-1 text-sm shadow-lg">
                   <li><button className="flex w-full items-center gap-2 px-3 py-2 hover:bg-base-200" onClick={() => { setMenu(false); onEdit(campaign); }}><Edit className="h-3.5 w-3.5" /> Edit</button></li>
-                  <li><Link className="flex items-center gap-2 px-3 py-2 hover:bg-base-200" href={stageHref("results", { campaignId: campaign.id })}><BarChart3 className="h-3.5 w-3.5" /> Results</Link></li>
-                  <li><Link className="flex items-center gap-2 px-3 py-2 hover:bg-base-200" href="/dashboard/agents"><Bot className="h-3.5 w-3.5" /> Sales agent</Link></li>
+                  <li><Link className="flex items-center gap-2 px-3 py-2 hover:bg-base-200" href={campaignHref(campaign.id, "results")}><BarChart3 className="h-3.5 w-3.5" /> Results</Link></li>
+                  <li><Link className="flex items-center gap-2 px-3 py-2 hover:bg-base-200" href={campaignHref(campaign.id, "activity")}><Bot className="h-3.5 w-3.5" /> Activity</Link></li>
                   <li className="my-1 border-t border-base-200" />
                   <li>
                     <button className="flex w-full items-center gap-2 px-3 py-2 text-error hover:bg-error/10" disabled={deleting} onClick={() => { setMenu(false); onDelete(campaign); }}>
@@ -125,13 +125,13 @@ function CampaignCard({ campaign, numbers, onOpen, onEdit, onDelete, deleting })
           <span>Created {new Date(campaign.createdAt).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}</span>
         )}
         <span className="flex-1" />
-        <span className="inline-flex items-center gap-1 font-medium text-base-content/70 group-hover:text-primary">{n.leads ? "Continue" : "Find leads"} <ArrowRight className="h-3.5 w-3.5" /></span>
+        <span className="inline-flex items-center gap-1 font-medium text-base-content/70 group-hover:text-primary">Open <ArrowRight className="h-3.5 w-3.5" /></span>
       </footer>
     </article>
   );
 }
 
-/** Step 1: every campaign with its real numbers; opening one continues at the right step. */
+/** Every campaign with its real numbers; opening one shows its workspace. */
 export default function SalesCampaignsList() {
   const router = useRouter();
   const { confirm } = useDialog();
@@ -147,10 +147,8 @@ export default function SalesCampaignsList() {
     fetch("/api/sales/campaigns/overview").then((r) => r.json()).then((d) => setOverview(d.overview || {})).catch(() => setOverview({}));
   }, [campaigns]);
 
-  const open = (campaign) => {
-    const leadCount = overview?.[campaign.id]?.leads ?? Number(campaign.leadsCount);
-    router.push(stageHref(leadCount > 0 ? "research" : "find", { campaignId: campaign.id }));
-  };
+  // Opening a campaign shows its workspace; a new one starts at finding leads
+  const open = (campaign, { isNew = false } = {}) => router.push(campaignHref(campaign.id, isNew ? "find" : "overview"));
 
   const remove = async (campaign) => {
     const ok = await confirm({
@@ -254,7 +252,7 @@ export default function SalesCampaignsList() {
           try {
             const created = await createCampaign(data);
             setCreating(false);
-            open(created);
+            open(created, { isNew: true });
           } catch {
             // the hook already showed the error
           }
