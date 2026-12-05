@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
+import { jobHref } from "@/libs/hiring/job-tabs";
 
 export default function HiringCandidatesRedirect({ params }) {
-  redirect(`/dashboard/recruiter/jobs/${params.jobId}/candidates`);
+  redirect(jobHref(params.jobId, "screening"));
 }

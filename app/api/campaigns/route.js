@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { db } from "@/libs/db";
 import { campaigns, leads, messages } from "@/libs/schema";
-import { desc, eq, count, and, sql } from "drizzle-orm";
+import { desc, eq, and, sql } from "drizzle-orm";
 import { withAuth } from "@/libs/auth-middleware";
 import getRedisClient from "@/libs/redis";
 import { isPlatformAvailable } from "@/libs/platforms/meta";
+import { CLOSED_STATUSES } from "@/libs/sales/conversation/status";
+import { campaignStatus } from "@/libs/sales/campaign-status";
 
 // GET /api/campaigns - Get all campaigns for authenticated user (Redis-first, DB fallback)
 export const GET = withAuth(async (request, { user }) => {
@@ -64,6 +66,10 @@ export const GET = withAuth(async (request, { user }) => {
         processedLeads: sql`COUNT(DISTINCT CASE WHEN ${leads.status} = ${"completed"} THEN ${leads.id} END)`.as(
           "processed_leads"
         ),
+        // Leads whose conversation has ended (meeting booked, not interested, unsubscribed, no response)
+        finishedLeads: sql`COUNT(DISTINCT CASE WHEN ${leads.conversationStatus} IN (${sql.join(CLOSED_STATUSES.map((s) => sql`${s}`), sql`, `)}) THEN ${leads.id} END)`.as(
+          "finished_leads"
+        ),
         // Total messages count
         messagesGenerated: sql`COUNT(DISTINCT ${messages.id})`.as("messages_generated"),
         // Sent messages count (status = 'sent')
@@ -100,17 +106,9 @@ export const GET = withAuth(async (request, { user }) => {
       const processedLeads = Number(campaign.processedLeads) || 0;
       const messagesSent = Number(campaign.messagesSent) || 0;
 
-      // Determine the correct status based on campaign state
-      let newStatus = campaign.status;
-      if (totalLeads === 0) {
-        newStatus = 'draft'; // No leads added yet
-      } else if (processedLeads === 0) {
-        newStatus = 'active'; // Has leads but none processed yet
-      } else if (processedLeads < totalLeads) {
-        newStatus = 'active'; // Some leads processed, still in progress
-      } else if (processedLeads === totalLeads && totalLeads > 0) {
-        newStatus = 'completed'; // All leads processed
-      }
+      // Status from the leads: draft (none), completed (every conversation has ended), else active.
+      // It used to be "completed" once every lead was researched, before anyone was contacted.
+      const newStatus = campaignStatus({ current: campaign.status, leadCount: totalLeads, finishedCount: Number(campaign.finishedLeads) || 0 });
 
       // Track campaigns that need status updates
       if (newStatus !== campaign.status) {

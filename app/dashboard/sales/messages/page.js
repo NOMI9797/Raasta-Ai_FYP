@@ -1,13 +1,8 @@
 "use client";
 
-import SalesStageShell from "@/components/sales/SalesStageShell";
-import MessageReview from "@/components/sales/messages/MessageReview";
+import StepRedirect from "@/components/sales/workspace/StepRedirect";
 
-// Step 4: an AI-written message per lead, reviewed and approved before anything is sent.
-export default function MessagesPage() {
-  return (
-    <SalesStageShell stageKey="messages">
-      {({ campaign, platform }) => <MessageReview key={`${campaign.id}-${platform}`} campaignId={campaign.id} platform={platform} />}
-    </SalesStageShell>
-  );
+// This step is now a tab of the campaign workspace (/dashboard/sales/campaigns/[id]?tab=messages)
+export default function Page() {
+  return <StepRedirect tab="messages" />;
 }

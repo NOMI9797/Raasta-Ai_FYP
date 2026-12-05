@@ -51,11 +51,12 @@ function AccountSelect({ id, label, value, onChange, accounts, empty }) {
   );
 }
 
-export default function HiringAgentForm({ onClose, onSaved, editConfig }) {
+// `fixedJobId`: opened from a job's workspace, so the job is set; `submitLabel` names the button there ("Save and start")
+export default function HiringAgentForm({ onClose, onSaved, editConfig, fixedJobId = null, submitLabel = null }) {
   const saved = editConfig?.config || {};
   const [name, setName] = useState(editConfig?.name || "");
   const [mode, setMode] = useState(editConfig?.mode === "autopilot" ? "autopilot" : "assisted");
-  const [jobId, setJobId] = useState(saved.jobId || "");
+  const [jobId, setJobId] = useState(saved.jobId || fixedJobId || "");
   const [postTone, setPostTone] = useState(saved.postTone || "professional");
   const [linkedinAccountId, setLinkedinAccountId] = useState(saved.accountId || "");
   const [rozeeAccountId, setRozeeAccountId] = useState(saved.rozeeAccountId || "");
@@ -79,7 +80,11 @@ export default function HiringAgentForm({ onClose, onSaved, editConfig }) {
     let cancelled = false;
     Promise.all([getJson("/api/hiring/jobs"), getJson("/api/linkedin/accounts"), getJson("/api/rozee/accounts"), getJson("/api/indeed/accounts")]).then(([j, l, r, i]) => {
       if (cancelled) return;
-      setJobs((j.jobs || []).filter((job) => job.status !== "closed" || job.id === saved.jobId));
+      const list = j.jobs || [];
+      setJobs(list.filter((job) => job.status !== "closed" || job.id === saved.jobId || job.id === fixedJobId));
+      // A sensible name when it's started from the job
+      const fixed = fixedJobId && list.find((job) => job.id === fixedJobId);
+      if (fixed) setName((current) => current || `${fixed.title} hiring`);
       setLinkedinAccounts(l.accounts || []);
       setRozeeAccounts(r.accounts || []);
       setIndeedAccounts(i.accounts || []);
@@ -169,7 +174,7 @@ export default function HiringAgentForm({ onClose, onSaved, editConfig }) {
 
         <div className="flex items-center gap-3 mb-6">
           <div className="p-2 rounded-xl bg-primary/10"><Bot size={22} className="text-primary" /></div>
-          <h2 id="hiring-agent-title" className="text-xl font-bold">{editConfig ? "Edit hiring agent" : "New hiring agent"}</h2>
+          <h2 id="hiring-agent-title" className="text-xl font-bold">{fixedJobId ? "Start the hiring agent on this job" : editConfig ? "Edit hiring agent" : "New hiring agent"}</h2>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
@@ -189,7 +194,7 @@ export default function HiringAgentForm({ onClose, onSaved, editConfig }) {
               <>
                 <div>
                   <label htmlFor="agent-job" className="text-sm font-medium mb-1 block">Job to work on</label>
-                  <select id="agent-job" className="select select-bordered w-full" value={jobId} onChange={(e) => setJobId(e.target.value)} required>
+                  <select id="agent-job" className="select select-bordered w-full" value={jobId} onChange={(e) => setJobId(e.target.value)} required disabled={Boolean(fixedJobId)}>
                     <option value="">Select a job...</option>
                     {jobs.map((j) => <option key={j.id} value={j.id}>{j.title} ({j.status || "draft"})</option>)}
                   </select>
@@ -278,7 +283,7 @@ export default function HiringAgentForm({ onClose, onSaved, editConfig }) {
           {error && <div className="alert alert-error py-2 text-sm">{error}</div>}
 
           <button type="submit" className="btn btn-primary w-full" disabled={saving || !name.trim() || !jobId}>
-            {saving ? <span className="loading loading-spinner loading-sm" /> : editConfig ? "Update agent" : "Create agent"}
+            {saving ? <span className="loading loading-spinner loading-sm" /> : submitLabel || (editConfig ? "Update agent" : "Create agent")}
           </button>
         </form>
       </div>

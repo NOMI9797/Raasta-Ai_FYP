@@ -10,7 +10,7 @@ import { ACTION_STATUS, markExecuted, markFailed, proposeAction, supersedeAction
 import { FINISHED_RUN_STATUSES, RUN_STATUS } from "../../agent/runs";
 import { requestAgentTick } from "../../agent/triggers";
 import { getAdapter, PLATFORM_META } from "../../platforms";
-import { PLATFORM_KIND } from "../stages";
+import { PLATFORM_KIND, campaignHref } from "../stages";
 import { companyNameOf, leadCompanyKey } from "../companies";
 import { importLeadProfiles } from "../import-leads";
 import { researchCompanyLead, topPosts, writeLeadMessage } from "../lead-actions";
@@ -27,8 +27,9 @@ import { CLOSED_STATUSES, CONVERSATION_STATUS } from "../conversation/status";
 import { getSalesSettings } from "../meetings/settings";
 import { conversationDeps, executeConversationSend, handleConversations } from "./conversations";
 
-export const SALES_AGENT_LINK = "/dashboard/agents";
-export const SALES_APPROVALS_LINK = "/dashboard/agents?tab=approvals";
+// The agent works inside a campaign (its workspace); its requests from every campaign are in Approvals
+export const SALES_AGENT_LINK = "/dashboard/sales/approvals";
+export const SALES_APPROVALS_LINK = "/dashboard/sales/approvals";
 
 // Work done per tick, so one tick stays well inside the worker's 5-minute limit.
 // When more is left, the agent queues its next tick straight away.
@@ -660,7 +661,7 @@ async function finishRun(ctx, status, errorMessage) {
     type: status === RUN_STATUS.FAILED ? NOTIFICATION_TYPES.AGENT_RUN_FAILED : NOTIFICATION_TYPES.AGENT_RUN_FINISHED,
     title: status === RUN_STATUS.FAILED ? "Sales agent stopped" : "Sales agent finished",
     body: errorMessage,
-    link: SALES_AGENT_LINK,
+    link: run.campaignId ? campaignHref(run.campaignId) : SALES_AGENT_LINK,
   });
   return { runId: run.id, finished: status };
 }
@@ -673,7 +674,7 @@ async function notifyApprovals(ctx) {
     type: NOTIFICATION_TYPES.AGENT_NEEDS_APPROVAL,
     title: "Sales agent needs your approval",
     body: `${n} message${n === 1 ? "" : "s"} ready to send for ${ctx.campaign.name}.`,
-    link: SALES_APPROVALS_LINK,
+    link: ctx.campaign?.id ? campaignHref(ctx.campaign.id) : SALES_APPROVALS_LINK,
   });
 }
 
@@ -684,6 +685,6 @@ async function notifyFinished(ctx, plan) {
     type: NOTIFICATION_TYPES.AGENT_RUN_FINISHED,
     title: "Sales agent: every lead contacted",
     body: `${ctx.campaign.name}: ${c[LEAD_STAGE.DONE] || 0} contacted, ${c[LEAD_STAGE.SKIPPED] || 0} skipped. It keeps answering replies until you stop it.`,
-    link: SALES_AGENT_LINK,
+    link: ctx.campaign?.id ? campaignHref(ctx.campaign.id, "activity") : SALES_AGENT_LINK,
   });
 }

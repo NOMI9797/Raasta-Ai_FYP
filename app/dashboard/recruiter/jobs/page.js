@@ -3,9 +3,8 @@
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useCallback } from "react";
-import Link from "next/link";
 import toast from "react-hot-toast";
-import { Plus, Briefcase, Bot } from "lucide-react";
+import { Plus, Briefcase } from "lucide-react";
 import { useDialog } from "@/components/ui/DialogProvider";
 import GuidanceStrip from "@/components/system/GuidanceStrip";
 import Sidebar from "@/components/layout/Sidebar";
@@ -14,6 +13,7 @@ import TopBar from "@/components/layout/TopBar";
 import CreateJobModal from "@/app/dashboard/hiring/components/CreateJobModal";
 import JobCard from "@/app/dashboard/hiring/components/JobCard";
 import PublishPanel from "../components/PublishPanel";
+import { jobHref } from "@/libs/hiring/job-tabs";
 
 export default function RecruiterJobsPage() {
   const { data: session, status } = useSession();
@@ -73,7 +73,9 @@ export default function RecruiterJobsPage() {
       setJobs((prev) => [data.job, ...prev]);
       setShowCreate(false);
       setCreateFormKey((k) => k + 1);
-      toast.success("Job created successfully");
+      toast.success("Job created. Next: write and publish its post.");
+      // A new job opens at its first step
+      router.push(jobHref(data.job.id, "post"));
     } catch (err) {
       toast.error(err.message || "Failed to create job");
     } finally {
@@ -133,13 +135,10 @@ export default function RecruiterJobsPage() {
             <div>
               <h1 className="text-2xl font-bold text-base-content">Jobs</h1>
               <p className="text-sm text-base-content/70 mt-1">
-                Create jobs, then publish a post written for each platform to LinkedIn, Rozee.pk and Indeed.
+                Each job holds its whole hiring pipeline: open one to publish its post, screen, shortlist, interview and decide, by hand or with the agent.
               </p>
             </div>
             <div className="flex gap-2">
-              <Link href="/dashboard/recruiter/agent" className="btn btn-outline btn-sm gap-1">
-                <Bot className="h-4 w-4" /> Hiring agent
-              </Link>
               <button className="btn btn-primary btn-sm gap-1" onClick={() => setShowCreate(true)}>
                 <Plus className="h-4 w-4" /> New job
               </button>

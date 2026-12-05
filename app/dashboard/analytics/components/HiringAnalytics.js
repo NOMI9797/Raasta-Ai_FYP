@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Briefcase, Users, Gauge, Star, Mic, Trophy, AlertCircle } from "lucide-react";
+import { jobHref } from "@/libs/hiring/job-tabs";
 
 const SOURCE_LABELS = { direct: "Apply page", linkedin: "LinkedIn", rozee: "Rozee.pk", indeed: "Indeed" };
 
@@ -233,7 +234,7 @@ export default function HiringAnalytics() {
               {byJob.map((j) => (
                 <tr key={j.jobId} className="hover">
                   <td>
-                    <Link href={`/dashboard/recruiter/jobs/${j.jobId}/candidates`} className="link link-hover font-medium">
+                    <Link href={jobHref(j.jobId)} className="link link-hover font-medium">
                       {j.title}
                     </Link>
                     <span className="badge badge-ghost badge-xs ml-2">{j.status}</span>

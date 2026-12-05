@@ -507,7 +507,7 @@ export const notifications = pgTable('notifications', {
   type: varchar('type', { length: 40 }).notNull(), // see libs/notifications.js NOTIFICATION_TYPES
   title: text('title').notNull(),
   body: text('body'),
-  link: text('link'),                               // in-app path to open, e.g. /dashboard/recruiter/jobs/<id>/candidates
+  link: text('link'),                               // in-app path to open, e.g. /dashboard/recruiter/jobs/<id>?tab=decisions
   readAt: timestamp('read_at'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (t) => [

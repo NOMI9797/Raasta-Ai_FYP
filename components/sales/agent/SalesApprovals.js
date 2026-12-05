@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import toast from "react-hot-toast";
+import { campaignHref } from "@/libs/sales/stages";
 import { AlertTriangle, BookOpen, Building2, CalendarClock, Check, Linkedin, Loader2, Mail, MessageSquareReply, RefreshCw, User, X } from "lucide-react";
 import { INTENT_LABELS } from "@/libs/sales/conversation/status";
 
@@ -9,7 +11,7 @@ const ACTION_ICON = { send_email: Mail, send_invite: Linkedin, send_linkedin_mes
 const EMAIL_ACTIONS = ["send_email", "send_reply", "send_follow_up"];
 const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || "").trim());
 
-function ApprovalCard({ item, onDone }) {
+function ApprovalCard({ item, onDone, showCampaign = true }) {
   const { message } = item;
   const [draft, setDraft] = useState({ recipient: message?.recipient || "", subject: message?.subject || "", content: message?.content || "" });
   const [saved, setSaved] = useState(message); // what the database holds (changes when regenerated)
@@ -98,7 +100,9 @@ function ApprovalCard({ item, onDone }) {
             {item.lead.source === "linkedin" ? item.lead.name : item.lead.company || item.lead.name}
             <span className="badge badge-ghost badge-sm gap-1 font-normal"><Icon className="h-3 w-3" /> {item.actionLabel}</span>
           </h3>
-          <p className="text-xs text-base-content/60">{item.campaignName}</p>
+          {showCampaign && item.campaignId ? (
+            <Link href={campaignHref(item.campaignId)} className="text-xs text-base-content/60 hover:text-primary">{item.campaignName}</Link>
+          ) : null}
         </div>
         {item.fit && (
           <div className="text-right max-w-xs">
@@ -182,20 +186,20 @@ function ApprovalCard({ item, onDone }) {
   );
 }
 
-/** The sales agent's requests waiting for a decision. */
-export default function SalesApprovals({ onCountChange }) {
+/** The sales agent's requests waiting for a decision: one campaign's (`campaignId`) or every campaign's. */
+export default function SalesApprovals({ onCountChange, campaignId = null, showCampaign = !campaignId, refreshKey = 0 }) {
   const [items, setItems] = useState(null);
   const [bulkBusy, setBulkBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/sales/agent/inbox");
+    const res = await fetch(`/api/sales/agent/inbox${campaignId ? `?campaign=${campaignId}` : ""}`);
     const data = await res.json();
     setItems(data.items || []);
-  }, []);
+  }, [campaignId]);
 
   useEffect(() => {
     load().catch(() => setItems([]));
-  }, [load]);
+  }, [load, refreshKey]);
 
   // The page's tab badge follows the list (told after rendering, not while updating the list)
   useEffect(() => {
@@ -249,7 +253,7 @@ export default function SalesApprovals({ onCountChange }) {
           </button>
         )}
       </div>
-      {items.map((item) => <ApprovalCard key={item.id} item={item} onDone={removeItem} />)}
+      {items.map((item) => <ApprovalCard key={item.id} item={item} onDone={removeItem} showCampaign={showCampaign} />)}
     </div>
   );
 }

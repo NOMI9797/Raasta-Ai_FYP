@@ -80,7 +80,8 @@ export async function sendDraftNow(id, user, { database = db, senderName } = {})
   const thread = await loadThread(lead.id, { database });
   const settings = await getSalesSettings(lead.userId, { database });
   const linkedinFn = draft.channel === "linkedin" ? await userLinkedInSender(lead.userId, { database }) : undefined;
-  const { sent, meeting } = await sendDraft({ draft, lead, thread, settings, senderName }, { database, linkedinFn });
+  // No agent request behind it: you sent it, so a meeting it books is yours
+  const { sent, meeting } = await sendDraft({ draft, lead, thread, settings, senderName, bookedBy: "user" }, { database, linkedinFn });
   return { sent: { to: sent.to, redirected: sent.redirected }, meetingId: meeting?.id || null };
 }
 

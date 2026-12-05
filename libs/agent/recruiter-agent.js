@@ -24,10 +24,11 @@ import {
   ACTION_STATUS, AGENT_DECIDER, countExecutedSince, markExecuted, markFailed, proposeAction, supersedeActions,
 } from "./actions";
 import { FINISHED_RUN_STATUSES, RECRUITER_PIPELINE, RUN_STATUS } from "./runs";
+import { jobHref } from "../hiring/job-tabs";
 
 export const DEFAULT_DAILY_INVITE_CAP = 20;
 export const DECISIONS_LINK = "/dashboard/recruiter/decisions";
-export const AGENT_LINK = "/dashboard/recruiter/agent";
+export const AGENT_LINK = "/dashboard/recruiter/jobs"; // the agent lives inside each job now
 
 export const STEP_STATUS = {
   PENDING: "pending",
@@ -313,7 +314,8 @@ async function finishRun(ctx, status, errorMessage) {
     type: status === RUN_STATUS.FAILED ? NOTIFICATION_TYPES.AGENT_RUN_FAILED : NOTIFICATION_TYPES.AGENT_RUN_FINISHED,
     title: status === RUN_STATUS.FAILED ? "Recruiter agent stopped" : "Recruiter agent finished",
     body: errorMessage,
-    link: AGENT_LINK,
+    // The job it worked on: its timeline shows what the agent did
+    link: run.jobId ? jobHref(run.jobId, "activity") : AGENT_LINK,
   });
   return { runId: run.id, finished: status };
 }
@@ -326,7 +328,8 @@ async function notifyApprovals(ctx) {
     type: NOTIFICATION_TYPES.AGENT_NEEDS_APPROVAL,
     title: "Recruiter agent needs your approval",
     body: `${n} new item${n === 1 ? "" : "s"} for ${ctx.job?.title || "your job"}.`,
-    link: DECISIONS_LINK,
+    // The job's Overview holds its requests (Decisions holds every job's)
+    link: ctx.run.jobId ? jobHref(ctx.run.jobId) : DECISIONS_LINK,
   });
 }
 

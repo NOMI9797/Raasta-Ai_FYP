@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { jobHref } from "@/libs/hiring/job-tabs";
 
 const STATUS_BADGES = {
   draft: "badge-ghost",
@@ -60,7 +62,7 @@ export default function JobCard({ job, onDelete, onPublish }) {
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="font-semibold text-base-content truncate">{job.title}</h3>
+            <Link href={jobHref(job.id)} className="font-semibold text-base-content truncate hover:text-primary">{job.title}</Link>
             <span className={`badge badge-xs ${STATUS_BADGES[job.status] || "badge-ghost"}`}>
               {job.status}
             </span>
@@ -144,15 +146,15 @@ export default function JobCard({ job, onDelete, onPublish }) {
         </button>
         <button
           className="btn btn-ghost btn-xs gap-1"
-          onClick={() => router.push(`/dashboard/recruiter/jobs/${job.id}/candidates`)}
+          onClick={() => router.push(jobHref(job.id))}
         >
-          <Users className="h-3.5 w-3.5" /> View candidates
+          <Users className="h-3.5 w-3.5" /> Open the job
         </button>
         <button
           className="btn btn-ghost btn-xs gap-1"
-          onClick={() => router.push(`/dashboard/recruiter/jobs/${job.id}/interview-questions`)}
+          onClick={() => router.push(jobHref(job.id, "interviews"))}
         >
-          <MessageCircleQuestion className="h-3.5 w-3.5" /> Interview questions
+          <MessageCircleQuestion className="h-3.5 w-3.5" /> Interviews
         </button>
       </div>
 

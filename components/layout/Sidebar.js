@@ -9,27 +9,21 @@ import {
   Home,
   Briefcase,
   Users,
-  LayoutGrid,
-  TrendingUp,
-  UserCheck,
-  MessageSquare,
   Target,
   Plug,
   Shield,
-  Bot,
   Settings,
   BarChart3,
-  Radar,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
   Gavel,
   Video,
   Activity,
-  Send,
   BookOpen,
   MessagesSquare,
   CalendarCheck,
+  Hand,
 } from "lucide-react";
 
 const NAV = [
@@ -45,12 +39,12 @@ const NAV = [
     icon: Briefcase,
     requireMode: "recruiter",
     children: [
+      // Jobs hold the pipeline: each job's steps, board and agent are tabs of its workspace (libs/hiring/job-tabs.js).
+      // The pages below them cover every job at once: all candidates, all interviews and what waits for you.
       { key: "recruiter-jobs", label: "Jobs", href: "/dashboard/recruiter/jobs", icon: Briefcase },
       { key: "recruiter-candidates", label: "Candidates", href: "/dashboard/recruiter/candidates", icon: Users },
-      { key: "recruiter-pipeline", label: "Pipeline", href: "/dashboard/recruiter/pipeline", icon: LayoutGrid },
       { key: "recruiter-interviews", label: "Interviews", href: "/dashboard/recruiter/interviews", icon: Video },
       { key: "recruiter-decisions", label: "Decisions", href: "/dashboard/recruiter/decisions", icon: Gavel },
-      { key: "recruiter-agent", label: "Hiring agent", href: "/dashboard/recruiter/agent", icon: Bot },
       { key: "recruiter-setup", label: "Setup guide", href: "/dashboard/recruiter/setup", icon: Activity },
     ],
   },
@@ -60,17 +54,13 @@ const NAV = [
     icon: Target,
     requireMode: "sales",
     children: [
-      // The steps of the sales pipeline, in order (libs/sales/stages.js)
-      { key: "sales-campaigns", label: "1. Campaigns", href: "/dashboard/sales/campaigns", icon: Target },
-      { key: "sales-find", label: "2. Find leads", href: "/dashboard/sales/find-leads", icon: Radar },
-      { key: "sales-research", label: "3. Research", href: "/dashboard/sales/research", icon: UserCheck },
-      { key: "sales-messages", label: "4. Messages", href: "/dashboard/sales/messages", icon: MessageSquare },
-      { key: "sales-outreach", label: "5. Outreach", href: "/dashboard/sales/outreach", icon: Send },
-      { key: "sales-conversations", label: "6. Conversations", href: "/dashboard/sales/conversations", icon: MessagesSquare },
-      { key: "sales-meetings", label: "7. Meetings", href: "/dashboard/sales/meetings", icon: CalendarCheck },
-      { key: "sales-results", label: "8. Results", href: "/dashboard/sales/results", icon: TrendingUp },
+      // Campaigns hold the pipeline: each campaign's steps are tabs of its workspace (libs/sales/stages.js).
+      // The pages below them cover every campaign at once: replies, meetings and the agent's requests.
+      { key: "sales-campaigns", label: "Campaigns", href: "/dashboard/sales/campaigns", icon: Target },
+      { key: "sales-inbox", label: "Inbox", href: "/dashboard/sales/conversations", icon: MessagesSquare },
+      { key: "sales-meetings", label: "Meetings", href: "/dashboard/sales/meetings", icon: CalendarCheck },
+      { key: "sales-approvals", label: "Approvals", href: "/dashboard/sales/approvals", icon: Hand },
       { key: "sales-knowledge", label: "Knowledge base", href: "/dashboard/sales/knowledge", icon: BookOpen },
-      { key: "sales-agent", label: "Sales agent", href: "/dashboard/agents", icon: Bot },
       { key: "sales-setup", label: "Setup guide", href: "/dashboard/sales/setup", icon: Activity },
     ],
   },

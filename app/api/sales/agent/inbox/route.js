@@ -6,12 +6,14 @@ import { agentActions, campaigns, conversationMessages, leads, messages } from "
 import { ACTION_STATUS } from "@/libs/agent/actions";
 import { SALES_ESCALATION_LABELS, SALES_POLICY } from "@/libs/sales/agent/policy";
 
-// GET /api/sales/agent/inbox — the sales agent's requests waiting for approval, oldest first,
-// each with its lead, the message it would send and why it asks
+// GET /api/sales/agent/inbox?campaign= — the sales agent's requests waiting for approval, oldest first,
+// each with its lead, the message it would send and why it asks (one campaign's, or all of them)
 export const GET = withAuth(async (request, { user }) => {
   try {
     const conditions = [eq(agentActions.status, ACTION_STATUS.PENDING), isNotNull(agentActions.campaignId)];
     if (user.role !== "admin") conditions.push(eq(agentActions.userId, user.id));
+    const campaignId = new URL(request.url).searchParams.get("campaign");
+    if (campaignId) conditions.push(eq(agentActions.campaignId, campaignId));
 
     const rows = await db
       .select({ action: agentActions, lead: leads, campaignName: campaigns.name })

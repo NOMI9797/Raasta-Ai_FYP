@@ -35,6 +35,7 @@ import {
   useNotificationFeed,
   useNow,
 } from "@/components/layout/notification-utils";
+import { JOBS_PATH, jobHref } from "@/libs/hiring/job-tabs";
 
 const OVERVIEW_KEY = ["dashboard-overview"];
 
@@ -380,7 +381,7 @@ function RecentJobsCard({ jobs, loading }) {
               {jobs.map((job) => (
                 <tr key={job.id} className="hover">
                   <td>
-                    <Link href={`/dashboard/recruiter/jobs/${job.id}/candidates`} className="font-medium hover:text-primary">
+                    <Link href={jobHref(job.id)} className="font-medium hover:text-primary">
                       {job.title}
                     </Link>
                     <span className={`badge badge-sm ml-2 ${JOB_BADGE[job.status] || "badge-ghost"}`}>{job.status}</span>
@@ -414,16 +415,16 @@ function SalesSection({ data, loading }) {
           href="/dashboard/sales/campaigns"
           loading={loading}
         />
-        <StatCard icon={Users} label="Leads" value={data?.leads ?? 0} sub={data && "Across all campaigns"} href="/dashboard/sales/find-leads" loading={loading} />
+        <StatCard icon={Users} label="Leads" value={data?.leads ?? 0} sub={data && "Across all campaigns"} href="/dashboard/sales/campaigns" loading={loading} />
         <StatCard
           icon={Send}
           label="Invites sent"
           value={data?.invitesSent ?? 0}
           sub={data && (data.invitesSent ? `${data.acceptanceRate}% accepted` : "None sent yet")}
-          href="/dashboard/sales/outreach"
+          href="/dashboard/sales/campaigns"
           loading={loading}
         />
-        <StatCard icon={MessageSquare} label="Messages sent" value={data?.messagesSent ?? 0} sub={data && "AI-written outreach"} tone="text-success" href="/dashboard/sales/outreach" loading={loading} />
+        <StatCard icon={MessageSquare} label="Messages sent" value={data?.messagesSent ?? 0} sub={data && "AI-written outreach"} tone="text-success" href="/dashboard/sales/campaigns" loading={loading} />
       </div>
 
       <Card title="Recent campaigns" icon={Target} action={<Link href="/dashboard/sales/campaigns" className="btn btn-ghost btn-xs gap-1">All campaigns <ArrowRight className="h-3 w-3" /></Link>}>
@@ -443,7 +444,7 @@ function SalesSection({ data, loading }) {
               <li key={c.id} className="py-3 first:pt-0 last:pb-0">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <Link href="/dashboard/sales/campaigns" className="font-medium hover:text-primary truncate block">{c.name}</Link>
+                    <Link href={`/dashboard/sales/campaigns/${c.id}`} className="font-medium hover:text-primary truncate block">{c.name}</Link>
                     <p className="text-xs text-base-content/60">{plural(c.leads, "lead", "leads")} · created {formatDate(c.createdAt)}</p>
                   </div>
                   <span className={`badge badge-sm ${CAMPAIGN_BADGE[c.status] || "badge-ghost"}`}>{c.status}</span>
@@ -530,8 +531,8 @@ function ActivityCard() {
 
 function ShortcutsCard({ showRecruiter, showSales }) {
   const links = [
-    showRecruiter && { href: "/dashboard/recruiter/agent", label: "Hiring agent", hint: "Works through applicants and asks before it acts", icon: Bot },
-    showSales && { href: "/dashboard/agents", label: "Sales agents", hint: "Automate lead scraping and outreach", icon: Bot },
+    showRecruiter && { href: JOBS_PATH, label: "Hiring jobs", hint: "Each job runs its own pipeline; start its agent from the job", icon: Bot },
+    showSales && { href: "/dashboard/sales/approvals", label: "Sales approvals", hint: "What the sales agent wants to send, from every campaign", icon: Bot },
     { href: "/dashboard/platforms", label: "Platforms", hint: "LinkedIn, Rozee.pk and Indeed accounts", icon: Plug },
     { href: "/dashboard/analytics", label: "Analytics", hint: "Funnels, sources and outreach results", icon: BarChart3 },
     { href: "/dashboard/settings", label: "Settings", hint: "Profile, workspaces and notifications", icon: Settings },

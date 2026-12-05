@@ -17,16 +17,13 @@ export const WARMUP_PATHS = Object.freeze([
   "/api/notifications",
   "/api/system/status",
   "/dashboard/recruiter/jobs",
-  "/dashboard/recruiter/pipeline",
   "/dashboard/recruiter/candidates",
-  "/dashboard/recruiter/agent",
   "/api/agents/runs",
   "/api/agents/actions",
   "/dashboard/recruiter/decisions",
   "/dashboard/recruiter/setup",
   "/dashboard/recruiter/interviews",
-  "/dashboard/recruiter/jobs/warmup/candidates", // [jobId] screens compile once for every job, so any id will do
-  "/dashboard/recruiter/jobs/warmup/interview-questions",
+  "/dashboard/recruiter/jobs/warmup", // the job workspace compiles once for every job, so any id will do
   "/dashboard/recruiter/interviews/warmup",
   "/dashboard/platforms",
   "/dashboard/settings",

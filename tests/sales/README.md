@@ -5,7 +5,7 @@ pipeline**: campaigns, finding leads, research, messages, outreach, conversation
 results, plus the knowledge base (RAG) and the sales agent. Every check first done by hand during
 development is also kept here as a repeatable test.
 
-**189 test cases in 11 files. Latest run (9 Oct 2026): 183 passed, 0 failed, 6 live checks skipped by default. With `npm run test:sales:live` all 6 live checks pass (9 Oct 2026, with `SERPER_API_KEY`).**
+**214 test cases in 12 files. Latest run (5 Dec 2026, branch `feature/sales-flow-restructure`): 208 passed, 0 failed, 6 live checks skipped by default. With `npm run test:sales:live` all 6 live checks pass (9 Oct 2026, with `SERPER_API_KEY`).**
 
 ## How to run
 
@@ -22,6 +22,7 @@ npm run test:sales:meetings        # 7. Meetings
 npm run test:sales:results         # 8. Results
 npm run test:sales:knowledge       # Knowledge base (RAG)
 npm run test:sales:agent           # Sales agent
+npm run test:sales:workspace       # Campaign workspace (funnel, next step, tabs, activity timeline)
 
 npm run test:sales:live            # real Gmail, Groq, Indeed, Serper and the embedding model (needs .env.local credentials)
 ```
@@ -50,11 +51,12 @@ so the parts don't affect each other; the database connection is closed once, at
 | `3-research.test.js` | `npm run test:sales:research` | 19 | Company websites, emails and decision-makers; LinkedIn profiles; sorting into Email / LinkedIn / No contact |
 | `4-messages.test.js` | `npm run test:sales:messages` | 10 | The AI message writer; moving a company to Email or LinkedIn |
 | `5-outreach.test.js` | `npm run test:sales:outreach` | 10 | Outreach status, sending within the daily limit, the email transport and test mode |
-| `6-conversations.test.js` | `npm run test:sales:conversations` | 36 | Replies matched, read and answered from the knowledge base, follow-ups, meetings from replies, LinkedIn replies |
+| `6-conversations.test.js` | `npm run test:sales:conversations` | 37 | Replies matched, read and answered from the knowledge base, follow-ups, meetings from replies, LinkedIn replies |
 | `7-meetings.test.js` | `npm run test:sales:meetings` | 9 | Free times, calendar invites, meeting settings |
 | `8-results.test.js` | `npm run test:sales:results` | 8 | The funnel and the numbers |
 | `knowledge-base.test.js` | `npm run test:sales:knowledge` | 31 | Chunking, local embeddings and pgvector hybrid search, grounded answers |
 | `sales-agent.test.js` | `npm run test:sales:agent` | 23 | Planner and approval policy, lead scoring, whole agent runs |
+| `campaign-workspace.test.js` | `npm run test:sales:workspace` | 24 | The campaign workspace: funnel, next step, campaign status, tab badges and links, the activity timeline (you, the agent, the leads) |
 | `live-services.test.js` | `npm run test:sales:live` | 6 | Real services: Gmail SMTP/IMAP, Groq, Indeed, Serper, Rozee.pk search, embeddings (opt-in) |
 
 ## Every test case
@@ -221,7 +223,7 @@ Unit · Sending sales email, test-mode redirect
 - refuses invalid addresses and empty bodies
 - renderEmail escapes HTML and keeps paragraphs
 
-### `6-conversations.test.js`: Conversations (step 6) (36)
+### `6-conversations.test.js`: Conversations (step 6) (37)
 
 `npm run test:sales:conversations`. Replies matched, read and answered from the knowledge base, follow-ups, meetings from replies, LinkedIn replies.
 
@@ -260,6 +262,7 @@ Integration (database) · Reading replies, answering from the knowledge base, bo
 - Inbox: a reply wakes the campaign's agent, re-opening a finished run
 - Semi-auto: a question with a time is answered from the knowledge base, and booking waits for approval
 - Auto: interest gets three free times; picking one books it without asking
+- By hand: a meeting confirmation you send yourself is booked by you, not the agent
 - Auto still asks a person about discounts and about anything the knowledge base doesn't cover
 - Unsubscribe: no reply, conversation closed, and no follow-ups ever
 - Out of office: no reply; the follow-up waits until they're back
@@ -403,6 +406,65 @@ Integration (database) · The agent works a campaign end to end: research → sc
 - Auto respects the daily email limit: the rest wait for tomorrow
 - A company already emailed from another campaign is never emailed again without asking
 
+### `campaign-workspace.test.js`: Campaign workspace (24)
+
+`npm run test:sales:workspace`. Everything about one campaign on one page: the funnel in the header,
+the "Next" line, the numbered tabs and the activity timeline that shows who did what.
+
+#### Campaign funnel
+
+Unit · The counts in the workspace header and on the tabs
+
+- counts every stage of the campaign, whichever platform the lead came from
+- the funnel stages link to the tab where that work happens
+- tab badges count the work waiting in each tab
+- a meeting that is over is no longer upcoming
+
+#### Next step
+
+Unit · The single "Next" line under the funnel
+
+- the agent's requests come first, then replies that need an answer
+- with no leads, the next step is finding them
+- a paused agent is pointed out; a working agent sends you to the timeline
+- by hand, the steps follow the pipeline order: research, write, approve, send
+- companies with no contact are not "to write": they come after sending, before waiting
+- after sending: upcoming meetings, then waiting for replies, then nothing to do
+
+#### Campaign status
+
+Unit · Draft, active or completed, from the leads
+
+- researched leads don't make a campaign Completed; ended conversations do
+- no leads is a draft; a paused campaign stays paused; a wrongly completed one goes back to active
+
+#### Workspace links
+
+Unit · Tab addresses, and the old step addresses
+
+- the workspace has an overview, the seven steps numbered 1-7, then the activity timeline
+- campaignHref builds the address of a tab, with the platform and extra values
+- stageHref opens the campaign's tab; without a campaign, the step's old address (which redirects)
+
+#### Activity timeline
+
+Unit · One timeline of your work, the agent's work and the leads' answers
+
+- merges your work, the agent's work and the leads' answers, newest first
+- an agent action that left a record marks that record as the agent's, instead of a second line
+- requests waiting for you are marked pending; withdrawn ones are left out
+- every event links to the tab where it happened
+- totals per actor show how much the agent did
+- leads added far apart are separate events; the limit keeps the newest
+
+#### Workspace header and timeline (database)
+
+Integration (database) · The header and timeline APIs' data, from a throw-away campaign
+
+- only the owner (or an admin) can open a campaign
+- the header shows the funnel, the agent, what waits for you and the next step
+- the timeline marks the email the agent sent (approved by you) and its waiting request
+
 ### `live-services.test.js`: real services (opt-in)
 
 `npm run test:sales:live`.
@@ -467,6 +529,13 @@ automated test that now repeats it.
 | 35 | LinkedIn replies and "Check LinkedIn now" (built and checked live, read-only) | Looked at the live messaging page of the test account; started Nouman's LinkedIn thread (his message went out before LinkedIn was in threads); ran the reply reader against the real inbox | Messaging keeps LinkedIn's stable `msg-*` markup: conversation list (name, preview) and messages with a unique `data-event-urn` and "X sent the following messages" headings. Our message to Nouman appears **once** (no partial duplicate from the earlier retries). The reader found his conversation, saw the "You:" preview and correctly reported nothing new, in 13 s. Thread: *awaiting reply*, first follow-up 12 Oct | `6-conversations` (linkedin-inbox) (2), `linkedin-conversation.integration` (1) |
 | 36 | LinkedIn reply answered live | The user replied from Nouman's LinkedIn ("Happy to connect with you..We can discuss on this and can make a fruitful collaboration") after the agent's last check; pressed **Check LinkedIn now** (its API) | 03:38:45 the reply was read into the thread (channel linkedin); 03:39:00 the agent answered **on LinkedIn** from the knowledge base (free 30-minute discovery call, three times, NDA and code ownership); conversation *meeting proposed*. The answer greeted him "**Hi QA**": with no sign-off in his message the reply-reader took *our* sign-off from the thread. Our own name is now never used, and on LinkedIn the profile name is | `6-conversations` (conversation) (greeting) |
 | 37 | LinkedIn meeting booked + source tags on Conversations | The user picked a time from Nouman's LinkedIn; then Conversations was checked after adding a source tag to each conversation | The agent confirmed the meeting **on LinkedIn** ("Hi Nouman, …", Mon 12 Oct 11:30, 30 min), conversation *meeting booked*: the greeting fix works. Each conversation now shows where the lead came from (in LinkedIn / RZ Rozee.pk / Id Indeed chip) and how we talk to them (mail or LinkedIn icon); the header shows the same. The check found: the list didn't load the channel (Nouman showed as email), the LinkedIn confirmation said "A calendar invite is attached" (LinkedIn can't carry one), and the counter said "Emailed" while counting LinkedIn messages: all fixed ("Contacted"). Screenshot `e2e-11…` | `6-conversations` (replies on LinkedIn) |
+| 38 | Sales flow restructure: sidebar and campaign workspace (5 Dec 2026, branch `feature/sales-flow-restructure`) | Opened the new sidebar (Campaigns, Inbox, Meetings, Approvals, Knowledge base, Setup guide), then a campaign: header, funnel, Next line, and every tab (Overview, 1 Find leads … 7 Results, Activity) | One page per campaign: the funnel counts link to their tabs, the Next line names one thing to do, step tabs carry badges for waiting work, and the agent's status and switch sit in the header. No console errors. Found and fixed: "1 leads" in the step list, the Activity tab pushed off the tab row, a short "No campaigns yet" flash in the start-agent dialog | `campaign-workspace` + visual check |
+| 39 | Old step addresses | Opened the old step pages (Find leads, Research, Messages, Outreach, Results, Leads, Lead scraper) and `/dashboard/agents` | Each opens the matching tab of the campaign in `?campaign=`, else the last campaign used, else the first one; with no campaign, the Campaigns list. `/dashboard/agents` opens Approvals | `campaign-workspace` (stageHref) + visual check |
+| 40 | Inbox, Meetings, Approvals, Results, Home | Opened each in the browser, as a whole and inside a campaign | Inbox and Meetings show every campaign, and only the campaign's own in its tabs; Approvals lists the working agents (each linked to its campaign) above one approval queue; Home links go to the campaign workspace | visual check |
+| 41 | Owner flow: new campaign and the agent | Created "ZZ workspace test (delete me)" in the UI, opened Start agent from the header, then deleted the campaign from the database | The new campaign opened at 1 Find leads; the start-agent dialog had this campaign fixed (the selector locked). Test campaign removed afterwards | visual check + database check |
+| 42 | Admin opening someone else's campaign | As the demo admin, opened a campaign that belongs to another user | The workspace opens (admins can see every campaign), but the older step APIs only serve the owner, so the step tabs were empty with no explanation. The workspace now says "This campaign belongs to …" so the empty tabs are explained | visual check |
+| 43 | Full pipeline by hand in the campaign workspace (5 Dec 2026) | Worker on, a local Redis (the cloud Redis in `.env.local` no longer resolves), Mailgun switched off for the run so every email went to the local outbox (`.storage/outbox`), Indeed search set up (`npm run setup:indeed`). New campaign "ZZ E2E pipeline test": Edit → Indeed; 1 Find leads: real Indeed search "React developer", Lahore (10 posts), 4 added; 2 Research: Research the rest; 3 Messages: Write missing, Approve; 4 Outreach: Send; a reply recorded the way the mailbox reader does (`recordReply` + `wakeForReply`); 5 Conversations: Write a reply with AI, Send; second reply picking a time, Write a reply with AI, Send; 6 Meetings; 7 Results; Activity | Every step worked from its tab. Header and Next line followed the work (Research 4 → Write → Send → "1 reply needs an answer"); the reply notification opened Conversations on that thread; the AI answer didn't invent rates (no knowledge base) and offered 3 times; the confirmation booked Tue 8 Dec 14:30 with an invite; Results: 4 companies, 1 contacted, 100% replied, 1 meeting; Activity listed all 9 events in order. Research found contacts for 1 of 4 (free DuckDuckGo search blocked the rest: needs `SERPER_API_KEY`, as before). Found and fixed: rows 1-4 of the list below | `campaign-workspace` (next step), `6-conversations` (booked by hand) + visual check |
+| 44 | Full pipeline by the agent from the workspace (5 Dec 2026) | New campaign "ZZ E2E agent test"; Start agent in the header: Semi-auto, find new companies on (Indeed, "Flutter developer", Lahore, 5 posts); approved one email in the campaign's Overview and skipped one; two replies recorded; one answer approved on the Approvals page, the meeting confirmation in the Overview; then Stop | In 70 s the agent found 4 companies, researched and scored them (90, 70, 60, 55) and wrote 2 emails; the header showed "2 Waiting" and Next "Review 2 requests"; the step tab offered "Show it" and then showed the new companies; approved email sent (outbox), skipped one marked "skipped by you"; each reply answered within 15 s of the agent waking, with times offered, then the meeting booked (Wed 9 Dec 11:30) after approval; Stop asked first and turned the header back to "Agent off". Both test campaigns, their notifications and outbox files deleted afterwards | visual check + database check |
 
 ## Problems the tests found and fixed
 
@@ -548,4 +617,33 @@ automated test that now repeats it.
 - **LinkedIn confirmations promised a calendar invite** (manual test 37). The reply prompt always said
   "a calendar invite is attached"; on LinkedIn it now writes a LinkedIn message and never mentions an
   attachment (the time and link are in the text).
-
+- **The workspace database tests skipped themselves** (5 Dec 2026). The test file loaded the database
+  client before `.env.local`, so `DATABASE_URL` was missing and the database section quietly skipped.
+  The file now imports `libs/load-env` first, like the other database test files.
+- **Admins saw empty steps on other users' campaigns** (manual test 42). The new workspace lets an admin
+  open any campaign, but the step APIs it reuses are owner-only. Rather than widen those APIs, the
+  workspace now names the owner and explains why the steps are empty.
+- **The Next line counted companies with no contact as "to write"** (manual test 43). After research found
+  nothing for 3 of 4 companies, the header said "Write messages for 3 leads", though nothing can be written
+  for them. They are now counted apart, and the line says "Find a contact for 3 companies" only once
+  there's nothing more useful to do (sending, meetings).
+- **The header lagged behind the work on a tab** (manual test 43). Only Find leads told the header it had
+  changed; after researching, approving or sending, the counts and the Next line waited up to 30 s. The
+  workspace now re-reads its summary right after any change saved from the page (and once more 8 s later
+  for work that carries on, like research).
+- **The Overview's approval list stayed empty when the agent asked something new** (manual test 44). The
+  count in its title updated, but the list only reloaded after your own actions; it now reloads when the
+  number of requests changes.
+- **"Booked by the agent" for a meeting you booked** (manual test 43). Sending a drafted confirmation
+  yourself recorded the meeting as the agent's, in Meetings and in the timeline. It is now yours; an agent
+  request you approve stays "agent, approved by you".
+- **The start-agent dialog said the campaign doesn't take Indeed leads** while it was still loading the
+  campaign (manual test 44). The note now waits for the campaign.
+- **Campaigns showed Completed before anyone was contacted** (manual tests 43-44). The campaigns list
+  marked a campaign completed once every lead was researched. A campaign is now completed only when every
+  lead's conversation has ended (meeting booked, not interested, unsubscribed, no response); the 4 older
+  campaigns this had marked Completed went back to Active.
+- **"The agent answers this on its next run" with no agent** (manual test 43). The note under an
+  unanswered reply now says whether the campaign's agent is working, paused, or not there at all.
+- **Another user's LinkedIn account in the start-agent dialog** (manual test 44). Connected accounts are
+  shared in the team on purpose; the dialog now lists yours first and the others under "Shared by your team".

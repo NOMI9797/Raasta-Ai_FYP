@@ -1,6 +1,8 @@
-import { redirect } from "next/navigation";
+"use client";
 
-// The Lead Scraper is now step 2 of the sales pipeline
-export default function LeadScraperRedirect() {
-  redirect("/dashboard/sales/find-leads");
+import StepRedirect from "@/components/sales/workspace/StepRedirect";
+
+// The lead scraper is now the Find leads tab of each campaign
+export default function Page() {
+  return <StepRedirect tab="find" />;
 }

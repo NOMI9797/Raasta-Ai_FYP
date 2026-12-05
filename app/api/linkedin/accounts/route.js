@@ -17,6 +17,7 @@ export const GET = withAuth(async (request, { user }) => {
       id: session.sessionId,
       dbId: session.id,
       email: session.email,
+      mine: session.userId === user.id, // connected by you, or shared by someone in your team
       name: session.userName || session.email, // Use actual name, fallback to email
       profileImageUrl: session.profileImageUrl || null,
       isActive: session.isActive || false,

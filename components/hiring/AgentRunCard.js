@@ -20,6 +20,7 @@ import {
 import Link from "next/link";
 import StepTimeline from "./StepTimeline";
 import toast from "react-hot-toast";
+import { jobHref } from "@/libs/hiring/job-tabs";
 
 const STATUS_BADGES = {
   queued: "badge-ghost",
@@ -110,7 +111,8 @@ const STEP_LABELS = {
   report_results: "Results Report",
 };
 
-export default function AgentRunCard({ run: initialRun, onRefresh }) {
+// `onReview`: inside the job's workspace, Review opens its requests there; otherwise the job is opened
+export default function AgentRunCard({ run: initialRun, onRefresh, onReview }) {
   const [run, setRun] = useState(initialRun);
   // The page refreshes its runs in the background; show what it found (status, what the agent is doing)
   useEffect(() => {
@@ -440,11 +442,15 @@ export default function AgentRunCard({ run: initialRun, onRefresh }) {
                   </button>
                 )}
                 {/* Decisions is only offered when the agent is actually waiting for the person */}
-                {isRecruiter && isActive && run.activity?.needsYou > 0 && (
-                  <Link href="/dashboard/recruiter/decisions" className="btn btn-primary btn-sm">
+                {isRecruiter && isActive && run.activity?.needsYou > 0 && (onReview ? (
+                  <button type="button" className="btn btn-primary btn-sm" onClick={onReview}>
+                    <Gavel size={14} /> Review {run.activity.needsYou} request{run.activity.needsYou === 1 ? "" : "s"}
+                  </button>
+                ) : (
+                  <Link href={jobHref(run.jobId)} className="btn btn-primary btn-sm">
                     <Gavel size={14} /> Review {run.activity.needsYou} request{run.activity.needsYou === 1 ? "" : "s"}
                   </Link>
-                )}
+                ))}
                 {isRecruiter && isActive && run.activity?.stuck && (
                   <Link href="/dashboard/recruiter/setup" className="btn btn-outline btn-warning btn-sm">
                     Open the setup guide

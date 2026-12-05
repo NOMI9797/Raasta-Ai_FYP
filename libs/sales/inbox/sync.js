@@ -11,6 +11,7 @@ import { requestAgentTick } from "../../agent/triggers";
 import { htmlToText } from "../knowledge/extract";
 import { testRecipient } from "../send/email";
 import { CLOSED_STATUSES, CONVERSATION_STATUS } from "../conversation/status";
+import { campaignHref } from "../stages";
 import { sentEmails } from "../conversation/thread";
 import { fetchNewMail, inboxConfigured } from "./imap";
 import { isIgnorable, matchReply, parseIdList, stripQuotedReply } from "./match";
@@ -75,7 +76,7 @@ export async function wakeForReply({ lead, row }, { database = db, tick = reques
     type: NOTIFICATION_TYPES.SALES_REPLY,
     title: `${who} replied`,
     body: `${row.body.slice(0, 160)}${run ? "" : " — no sales agent is running for this campaign, so it waits for you."}`,
-    link: `${CONVERSATIONS_LINK}?lead=${lead.id}`,
+    link: lead.campaignId ? campaignHref(lead.campaignId, "conversations", { lead: lead.id }) : `${CONVERSATIONS_LINK}?lead=${lead.id}`,
   });
   return run?.id || null;
 }

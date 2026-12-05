@@ -6,10 +6,12 @@ import { campaigns, leads } from "@/libs/schema";
 import { listMeetings } from "@/libs/sales/meetings/store";
 import { getSalesSettings } from "@/libs/sales/meetings/settings";
 
-// GET /api/sales/meetings — every meeting (offered, booked, held), with its lead and campaign, and the meeting settings
+// GET /api/sales/meetings?campaign= — every meeting (offered, booked, held), with its lead and campaign, and the meeting settings
 export const GET = withAuth(async (request, { user }) => {
   try {
-    const rows = await listMeetings({ userId: user.id, isAdmin: user.role === "admin" });
+    const campaignId = new URL(request.url).searchParams.get("campaign");
+    const all = await listMeetings({ userId: user.id, isAdmin: user.role === "admin" });
+    const rows = campaignId ? all.filter((m) => m.campaignId === campaignId) : all;
     const leadIds = [...new Set(rows.map((m) => m.leadId))];
     const leadRows = leadIds.length
       ? await db.select({ id: leads.id, name: leads.name, company: leads.company, title: leads.title, source: leads.source, sourceData: leads.sourceData, campaignName: campaigns.name })

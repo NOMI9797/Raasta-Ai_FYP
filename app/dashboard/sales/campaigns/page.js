@@ -1,14 +1,19 @@
 "use client";
 
-import SalesStageShell from "@/components/sales/SalesStageShell";
+import { Target } from "lucide-react";
+import SalesPageShell from "@/components/sales/SalesPageShell";
 import SalesCampaignsList from "@/components/sales/campaigns/SalesCampaignsList";
 
-// Step 1: every campaign with its numbers. Opening one continues where it makes sense:
-// an empty campaign needs leads, one with leads goes on to research.
+// Campaigns: every campaign with its numbers. Opening one shows its workspace, where all its steps live.
 export default function SalesCampaignsPage() {
   return (
-    <SalesStageShell stageKey="campaigns" requireCampaign={false}>
-      {() => <SalesCampaignsList />}
-    </SalesStageShell>
+    <SalesPageShell
+      title="Campaigns"
+      icon={Target}
+      activeSection="sales-campaigns"
+      summary="A campaign is who you want to reach and where. Open one to work through its steps, by hand or with the agent."
+    >
+      <SalesCampaignsList />
+    </SalesPageShell>
   );
 }
