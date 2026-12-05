@@ -72,7 +72,7 @@ npm run sync:mediapipe # once: puts the camera-tracking runtime and face model u
 |---|---|
 | Hiring APIs | `app/api/hiring/**` |
 | Public apply form | `app/apply/[jobId]/page.js`, `app/api/hiring/apply/[jobId]/route.js` |
-| Recruiter UI | `app/dashboard/recruiter/**`, sidebar `components/layout/Sidebar.js` |
+| Recruiter UI (one workspace per job: header funnel, Next line, tabs Overview · 1-5 steps · Board · Activity; agent inside the job; sidebar Jobs / Candidates / Interviews / Decisions) | `app/dashboard/recruiter/jobs/[jobId]/page.js`, `components/hiring/`, `libs/hiring/job-{tabs,summary,activity,workspace}.js` (links via `jobHref()`); old per-job pages, Pipeline and Hiring agent redirect; sidebar `components/layout/Sidebar.js` |
 | Sales campaign workspace (one page per campaign: funnel, Next line, tabs Overview · 1-7 steps · Activity; agent inside the campaign; sidebar Campaigns / Inbox / Meetings / Approvals) | `app/dashboard/sales/campaigns/[campaignId]/page.js`, `components/sales/workspace/`, `libs/sales/campaign-{summary,activity,workspace}.js`, links via `campaignHref()` in `libs/sales/stages.js`; old step pages redirect (`StepRedirect.js`) |
 | Sales conversations & meetings | Replies read over IMAP (`libs/sales/inbox/`), answered from the knowledge base (`libs/sales/conversation/`: read, decide, compose, reply), follow-ups and meeting booking (`libs/sales/meetings/`: slots, ICS, settings); agent step `libs/sales/agent/conversations.js`; pages `app/dashboard/sales/{conversations,meetings}/` |
 | Rozee.pk lead search | `libs/sales/rozee-search.js`: job posts through a web search engine (Serper / DuckDuckGo), because Rozee.pk blocks automated browsers; used by `libs/platforms/rozee.js` `search()` and the sales agent |
@@ -82,7 +82,7 @@ npm run sync:mediapipe # once: puts the camera-tracking runtime and face model u
 | New: AI helpers | `libs/ai/` |
 | New: hiring logic | `libs/hiring/` |
 | New: interview logic | `libs/interview/` |
-| New: supervised recruiter agent | `libs/agent/` (policy, runs, actions, worker tick); UI `app/dashboard/recruiter/agent/**` |
+| New: supervised recruiter agent | `libs/agent/` (policy, runs, actions, worker tick); UI inside each job (`components/hiring/JobAgent.js`, `HiringAgentForm.js`, `AgentRunCard.js`) |
 | New: job publishing (LinkedIn, Rozee.pk) | `libs/hiring/platform-content.js`, `libs/hiring/publishing.js`; panel `app/dashboard/recruiter/components/PublishPanel.js` |
 | New: Indeed (sign-in window, diagnostics, debug recordings) | `libs/indeed-*.js`, `libs/platforms/indeed.js`, `app/api/indeed/**`, panel `app/dashboard/accounts/components/IndeedAccountsPanel.js`; not posted in the background (docs/ai-hiring/19 §5b): the posting engine (below) or Copy and open |
 | New: posting engine (visible window, human-like typing, hands over at every check and decision; Indeed and Rozee.pk; has a practice site per platform, no account needed) | `libs/poster/**`, `services/poster-engine/`, `app/api/hiring/jobs/[jobId]/posting-runs/`, `app/api/hiring/posting-runs/`, panel `app/dashboard/recruiter/components/PostingEngine.js`, table `posting_runs` (docs/ai-hiring/19 §5f) |

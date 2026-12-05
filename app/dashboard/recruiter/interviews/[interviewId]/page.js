@@ -7,6 +7,7 @@ import { AlertCircle, ArrowLeft, CalendarPlus, Loader2, Mail, Radio, RefreshCw }
 import DashboardShell from "@/components/layout/DashboardShell";
 import { useServiceGuard } from "@/components/system/useServiceGuard";
 import { CANDIDATE_STATUS, INTERVIEW_STATUS, INTERVIEW_STATUS_META, STATUS_META } from "@/libs/hiring/statuses";
+import { jobHref } from "@/libs/hiring/job-tabs";
 import ScoreBadge from "../../components/ScoreBadge";
 import { formatDateTime, formatMinutes } from "../../components/format";
 import LiveTab from "./components/LiveTab";
@@ -145,8 +146,8 @@ export default function InterviewDetailPage({ params }) {
   return (
     <DashboardShell title="Interview" activeSection="recruiter-interviews">
       <div className="p-6 space-y-5 max-w-5xl">
-        <Link href="/dashboard/recruiter/interviews" className="btn btn-ghost btn-sm gap-1 -ml-2">
-          <ArrowLeft size={14} /> All interviews
+        <Link href={jobHref(job.id, "interviews")} className="btn btn-ghost btn-sm gap-1 -ml-2">
+          <ArrowLeft size={14} /> {job.title}: interviews
         </Link>
 
         <header className="space-y-3">
@@ -155,7 +156,7 @@ export default function InterviewDetailPage({ params }) {
               <h1 className="text-2xl font-bold truncate">{candidate?.name || "Candidate"}</h1>
               <p className="text-sm text-base-content/60">
                 {candidate?.email} · applying for{" "}
-                <Link href={`/dashboard/recruiter/jobs/${job.id}/candidates`} className="link link-hover">{job.title}</Link>
+                <Link href={jobHref(job.id)} className="link link-hover">{job.title}</Link>
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">

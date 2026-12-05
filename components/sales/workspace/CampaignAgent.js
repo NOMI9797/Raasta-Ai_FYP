@@ -7,17 +7,23 @@ import { useDialog } from "@/components/ui/DialogProvider";
 import LaunchSalesAgent from "@/components/sales/agent/LaunchSalesAgent";
 
 const MODE_LABEL = { assisted: "Semi-auto", autopilot: "Auto" };
-const STATUS_TEXT = { queued: "starting", running: "working", waiting: "working", paused: "paused", paused_at_checkpoint: "paused" };
+// paused_at_checkpoint: the agent stopped at a point where it needs your approval (not paused by you)
+const STATUS_TEXT = { queued: "starting", running: "working", waiting: "working", paused: "paused", paused_at_checkpoint: "waiting for you" };
 
-/** Pause, resume or stop a run (same endpoints as the agent run card). */
-export function useRunControl(onChanged) {
+const SALES_STOP = {
+  title: "Stop the sales agent?",
+  message: "It stops for good and withdraws its requests from your approvals. Messages already sent stay sent. You can start a new run later.",
+};
+
+/** Pause, resume or stop a run (same endpoints as the agent run card); `stop` words the confirmation. */
+export function useRunControl(onChanged, stop = SALES_STOP) {
   const { confirm } = useDialog();
   const [busy, setBusy] = useState(false);
   const control = async (runId, action) => {
     if (action === "cancel") {
       const ok = await confirm({
-        title: "Stop the sales agent?",
-        message: "It stops for good and withdraws its requests from your approvals. Messages already sent stay sent. You can start a new run later.",
+        title: stop.title,
+        message: stop.message,
         confirmText: "Stop it",
         tone: "warning",
       });
@@ -40,11 +46,11 @@ export function useRunControl(onChanged) {
 }
 
 /**
- * The campaign's agent in the workspace header: off (with Start), or its mode and state with
- * pause / resume / stop and the number of requests waiting for the user.
+ * The agent in a workspace header (a campaign's, or a job's): off (with Start), or its mode and state
+ * with pause / resume / stop and the number of requests waiting for the user.
  */
-export function AgentSwitch({ agent, onChanged, onLaunch, onReview }) {
-  const { busy, control } = useRunControl(onChanged);
+export function AgentSwitch({ agent, onChanged, onLaunch, onReview, stop }) {
+  const { busy, control } = useRunControl(onChanged, stop);
   const run = agent?.active;
   const pending = agent?.pendingApprovals || 0;
 
@@ -58,7 +64,8 @@ export function AgentSwitch({ agent, onChanged, onLaunch, onReview }) {
     );
   }
 
-  const paused = run.status === "paused" || run.status === "paused_at_checkpoint";
+  // Only a pause you made is "paused" (and offers Resume); a checkpoint waits for your approval
+  const paused = run.status === "paused";
   return (
     <div className={`flex flex-wrap items-center gap-2 rounded-xl border py-1.5 pl-3 pr-1.5 ${paused ? "border-warning/50 bg-warning/5" : "border-primary/40 bg-primary/5"}`}>
       <span className="relative flex h-2 w-2">
@@ -86,19 +93,19 @@ export function AgentSwitch({ agent, onChanged, onLaunch, onReview }) {
 }
 
 /** Shown on every step tab while the agent works, so its work is never a surprise. */
-export function AgentBanner({ agent, onReview, onOpenActivity }) {
+export function AgentBanner({ agent, onReview, onOpenActivity, noun = "campaign", pausedNote = "Nothing is sent until you resume it" }) {
   const run = agent?.active;
   if (!run) return null;
   const pending = agent.pendingApprovals || 0;
-  const paused = run.status === "paused" || run.status === "paused_at_checkpoint";
+  const paused = run.status === "paused";
   return (
     <div className={`flex flex-wrap items-center gap-3 rounded-xl border px-4 py-2.5 text-sm ${paused ? "border-warning/40 bg-warning/5" : "border-primary/30 bg-primary/5"}`}>
       <Bot className={`h-4 w-4 shrink-0 ${paused ? "text-warning" : "text-primary"}`} />
       <p className="min-w-[14rem] flex-1 text-base-content/75">
         {paused ? (
-          <>The agent is <span className="font-medium">paused</span> on this campaign. Nothing is sent until you resume it; you can keep working here by hand.</>
+          <>The agent is <span className="font-medium">paused</span> on this {noun}. {pausedNote}; you can keep working here by hand.</>
         ) : (
-          <>The agent is working on this campaign in <span className="font-medium">{MODE_LABEL[run.mode] || run.mode}</span> mode. What it does shows up on this page as it happens, and in the timeline.</>
+          <>The agent is working on this {noun} in <span className="font-medium">{MODE_LABEL[run.mode] || run.mode}</span> mode. What it does shows up on this page as it happens, and in the timeline.</>
         )}
       </p>
       {pending > 0 && (

@@ -35,6 +35,7 @@ import {
   useNotificationFeed,
   useNow,
 } from "@/components/layout/notification-utils";
+import { JOBS_PATH, jobHref } from "@/libs/hiring/job-tabs";
 
 const OVERVIEW_KEY = ["dashboard-overview"];
 
@@ -380,7 +381,7 @@ function RecentJobsCard({ jobs, loading }) {
               {jobs.map((job) => (
                 <tr key={job.id} className="hover">
                   <td>
-                    <Link href={`/dashboard/recruiter/jobs/${job.id}/candidates`} className="font-medium hover:text-primary">
+                    <Link href={jobHref(job.id)} className="font-medium hover:text-primary">
                       {job.title}
                     </Link>
                     <span className={`badge badge-sm ml-2 ${JOB_BADGE[job.status] || "badge-ghost"}`}>{job.status}</span>
@@ -530,7 +531,7 @@ function ActivityCard() {
 
 function ShortcutsCard({ showRecruiter, showSales }) {
   const links = [
-    showRecruiter && { href: "/dashboard/recruiter/agent", label: "Hiring agent", hint: "Works through applicants and asks before it acts", icon: Bot },
+    showRecruiter && { href: JOBS_PATH, label: "Hiring jobs", hint: "Each job runs its own pipeline; start its agent from the job", icon: Bot },
     showSales && { href: "/dashboard/sales/approvals", label: "Sales approvals", hint: "What the sales agent wants to send, from every campaign", icon: Bot },
     { href: "/dashboard/platforms", label: "Platforms", hint: "LinkedIn, Rozee.pk and Indeed accounts", icon: Plug },
     { href: "/dashboard/analytics", label: "Analytics", hint: "Funnels, sources and outreach results", icon: BarChart3 },

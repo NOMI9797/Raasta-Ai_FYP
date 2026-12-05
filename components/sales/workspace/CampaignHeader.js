@@ -19,7 +19,7 @@ export function campaignPlatforms(campaign) {
 }
 
 /** The funnel: each stage is a link to the tab where that work happens. */
-function Funnel({ stages, activeTab, onSelect }) {
+export function Funnel({ stages, activeTab, onSelect }) {
   const top = stages[0]?.count || 0;
   return (
     <ol className="grid grid-cols-3 gap-2 md:grid-cols-6" aria-label="Campaign funnel">
@@ -54,11 +54,11 @@ const NEXT_TONE = {
 };
 
 /** "What next": the single most useful thing to do in this campaign. */
-function NextStep({ next, activeTab, onSelect }) {
+export function NextStep({ next, activeTab, onSelect, tabs = CAMPAIGN_TABS }) {
   if (!next) return null;
   const tone = NEXT_TONE[next.tone] || NEXT_TONE.action;
   const Icon = tone.icon;
-  const tab = CAMPAIGN_TABS.find((t) => t.key === next.tab);
+  const tab = tabs.find((t) => t.key === next.tab);
   return (
     <div className={`flex flex-wrap items-center gap-3 rounded-xl border px-4 py-2.5 ${tone.box}`}>
       <Icon className={`h-4 w-4 shrink-0 ${tone.iconTone}`} />
@@ -77,11 +77,11 @@ function NextStep({ next, activeTab, onSelect }) {
 }
 
 /** Numbered tabs: Overview, the steps 1–7 in order, then Activity. Badges count work waiting in a tab. */
-export function WorkspaceTabs({ activeTab, badges = {}, onSelect }) {
+export function WorkspaceTabs({ activeTab, badges = {}, onSelect, tabs = CAMPAIGN_TABS, label = "Campaign steps" }) {
   return (
-    <nav className="-mx-1 overflow-x-auto border-b border-base-300" aria-label="Campaign steps">
+    <nav className="-mx-1 overflow-x-auto border-b border-base-300" aria-label={label}>
       <div role="tablist" className="flex min-w-max px-1">
-        {CAMPAIGN_TABS.map((t) => {
+        {tabs.map((t) => {
           const active = t.key === activeTab;
           const badge = badges[t.key] || 0;
           return (

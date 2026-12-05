@@ -11,7 +11,7 @@ export { SETUP_PATH };
 const PATHS = {
   platforms: "/dashboard/platforms",
   jobs: "/dashboard/recruiter/jobs",
-  agent: "/dashboard/recruiter/agent",
+  agent: "/dashboard/recruiter/jobs", // the agent is started from a job
   decisions: "/dashboard/recruiter/decisions",
   interviews: "/dashboard/recruiter/interviews",
   candidates: "/dashboard/recruiter/candidates",
@@ -68,11 +68,11 @@ export function buildGuidance({ counts, running = [], waitingJobs = 0 }) {
     {
       id: "agent",
       title: "Let the Hiring agent run it",
-      detail: counts.agents > 0 ? "A hiring agent is set up." : "Optional. The agent screens, shortlists and invites, and asks before anything important. Or do these steps yourself.",
+      detail: counts.agents > 0 ? "A hiring agent is set up." : "Optional. Open a job and start its agent: it screens, shortlists and invites, and asks before anything important. Or do these steps yourself.",
       done: counts.agents > 0,
       optional: true,
       href: PATHS.agent,
-      cta: "Set up the agent",
+      cta: "Open a job",
     },
     {
       id: "applicants",

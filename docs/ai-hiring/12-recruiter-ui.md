@@ -2,6 +2,31 @@
 
 Style: DaisyUI + Tailwind, `lucide-react` icons, `react-hot-toast`, client components (`"use client"`), data via `fetch` or TanStack Query (match the surrounding page). Status labels and colours always come from `libs/hiring/statuses.js`.
 
+## 0. Job workspace (current structure, December 2026)
+The FYP review found the hiring flow scattered: the agent, the candidates, the board and the decisions were
+separate pages. Each job is now one page that holds its whole pipeline: `/dashboard/recruiter/jobs/[jobId]?tab=`
+(`app/dashboard/recruiter/jobs/[jobId]/page.js`, tabs and links in `libs/hiring/job-tabs.js` → `jobHref()`).
+
+- **Header:** status and where the post is live, the agent's switch (start / pause / stop, requests waiting), a funnel
+  (Applied → Screened → Shortlisted → Invited → Interviewed → Final shortlist, each linking to its tab) and one
+  **Next** line (`libs/hiring/job-summary.js`, pure and unit-tested). It re-reads right after any change saved on
+  the page and every 10 s while the agent works (30 s otherwise).
+- **Tabs:** Overview (the agent's run, its requests for this job, the job's hiring settings, step checklist, recent
+  activity) · 1 Post & publish · 2 Screening · 3 Shortlist · 4 Interviews (questions, invites, interviews) ·
+  5 Decisions · Board (the Kanban for this job) · Activity (`libs/hiring/job-activity.js`: you, the agent, the AI and
+  the candidates). Step tabs show a banner while the agent works and offer **Show it** when the job moves on.
+- **The agent lives in the job:** **Start agent** saves its settings for the job (`components/hiring/HiringAgentForm.js`
+  with the job fixed) and starts the run; its requests are in the Overview and in Decisions.
+- **Pages for every job:** Jobs, Candidates, Interviews, Decisions, Setup guide. The old addresses redirect:
+  `jobs/[jobId]/candidates` → Screening, `jobs/[jobId]/interview-questions` → Interviews, `pipeline` → the last job's
+  Board, `agent` → Jobs.
+- Components: `components/hiring/` (JobCandidates, InterviewQuestionsEditor, InterviewsTable, HiringDecisions,
+  PipelineBoard, JobOverview, JobActivity, JobAgent, AgentRunCard). The header pieces and the timeline feed are shared
+  with the sales campaign workspace (`components/sales/workspace/`).
+
+Sections 1-4 and the Hiring agent page note below describe how the screens were first built; where they name
+`jobs/[jobId]/candidates`, `pipeline` or `agent`, read the job workspace tabs above.
+
 ## 1. Sidebar (`components/layout/Sidebar.js`)
 Add to the recruiter children, after Pipeline:
 ```js

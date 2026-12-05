@@ -184,7 +184,8 @@ function PlatformCard({ job, p, text, busy, handoff, poster, onText, onSave, onG
  * its own Post button, and a hand-off ("Copy and open") for posting it yourself.
  * `onChanged` is called after anything that changes the job so the list can refresh.
  */
-export default function PublishPanel({ job, onClose, onChanged }) {
+// `inline`: shown in the job workspace's Post & publish step instead of as a dialog over the jobs list
+export default function PublishPanel({ job, onClose, onChanged, inline = false }) {
   const { confirm, alert } = useDialog();
   const dialogRef = useRef(null);
   const [platforms, setPlatforms] = useState(null);
@@ -237,13 +238,14 @@ export default function PublishPanel({ job, onClose, onChanged }) {
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
+    if (!inline && dialog && !dialog.open) dialog.showModal();
+  }, [inline]);
 
   // Escape closes the panel, unless a question dialog (components/ui/DialogProvider.js) is on top and takes it
   const busyRef = useRef(busy);
   busyRef.current = busy;
   useEffect(() => {
+    if (inline) return undefined;
     const onKeyDown = (event) => {
       if (event.key !== "Escape" || document.querySelector("dialog[data-app-dialog][open]")) return;
       event.preventDefault();
@@ -251,7 +253,7 @@ export default function PublishPanel({ job, onClose, onChanged }) {
     };
     document.addEventListener("keydown", onKeyDown, true);
     return () => document.removeEventListener("keydown", onKeyDown, true);
-  }, [onClose]);
+  }, [onClose, inline]);
 
   const pickAccount = async (platformId, accountId) => {
     picksRef.current = { ...picksRef.current, [platformId]: accountId };
@@ -460,6 +462,67 @@ export default function PublishPanel({ job, onClose, onChanged }) {
 
   const limits = (platforms || []).filter((p) => p.autoPost.available).map((p) => `${p.label} ${p.guard.dailyCap} a day`).join(", ");
 
+  const content = (
+    <div className={inline ? "space-y-4" : "p-5 space-y-4 max-h-[70vh] overflow-y-auto"}>
+      {!platforms && !loadError && <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" size={24} /></div>}
+      {loadError && (
+        <div className="alert alert-error text-sm">
+          <span>{loadError}</span>
+          <button type="button" className="btn !normal-case btn-sm" onClick={load}>Try again</button>
+        </div>
+      )}
+      {platforms && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn !normal-case btn-primary btn-sm gap-1" onClick={publishAll} disabled={Boolean(busy) || connected.length === 0}>
+              {busy === "publish:all" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              Post to all connected ({connected.length})
+            </button>
+            <button type="button" className="btn !normal-case btn-ghost btn-sm gap-1" onClick={() => generate("all")} disabled={Boolean(busy)}>
+              {busy === "generate:all" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              Write posts for every platform
+            </button>
+          </div>
+
+          {platforms.map((p) => (
+            <PlatformCard
+              key={p.id}
+              job={job}
+              p={p}
+              text={drafts[p.id] ?? p.post.text}
+              busy={busy}
+              handoff={handoffs[p.id]}
+              poster={poster}
+              onText={(value) => setDrafts((prev) => ({ ...prev, [p.id]: value }))}
+              onSave={() => save(p)}
+              onGenerate={() => generate(p.id)}
+              onPublish={() => publishOne(p)}
+              onHandoff={() => handoff(p)}
+              onHandoffLink={(link) => setHandoffs((prev) => ({ ...prev, [p.id]: { link } }))}
+              onConfirmHandoff={() => confirmHandoff(p)}
+              onAccount={(accountId) => pickAccount(p.id, accountId)}
+              onSaveFirst={async () => { if (drafts[p.id] !== p.post.text) await saveDraft(p); }}
+              onEngineFinished={async () => { await load(); onChanged?.(); }}
+            />
+          ))}
+
+          <p className="text-xs text-base-content/50">
+            To keep your accounts in good standing, automatic posting is limited per account ({limits}) and stops at the first sign-in or security check. Copy and open is never limited.
+          </p>
+        </>
+      )}
+    </div>
+  );
+
+  if (inline) {
+    return (
+      <section className="space-y-4" aria-label="Publish this job">
+        <p className="text-sm text-base-content/60">Each platform gets its own post. Post through a connected account, or copy it and post it yourself.</p>
+        {content}
+      </section>
+    );
+  }
+
   return (
     <dialog
       ref={dialogRef}
@@ -484,55 +547,7 @@ export default function PublishPanel({ job, onClose, onChanged }) {
           </button>
         </div>
 
-        <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
-          {!platforms && !loadError && <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" size={24} /></div>}
-          {loadError && (
-            <div className="alert alert-error text-sm">
-              <span>{loadError}</span>
-              <button type="button" className="btn !normal-case btn-sm" onClick={load}>Try again</button>
-            </div>
-          )}
-          {platforms && (
-            <>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn !normal-case btn-primary btn-sm gap-1" onClick={publishAll} disabled={Boolean(busy) || connected.length === 0}>
-                  {busy === "publish:all" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                  Post to all connected ({connected.length})
-                </button>
-                <button type="button" className="btn !normal-case btn-ghost btn-sm gap-1" onClick={() => generate("all")} disabled={Boolean(busy)}>
-                  {busy === "generate:all" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                  Write posts for every platform
-                </button>
-              </div>
-
-              {platforms.map((p) => (
-                <PlatformCard
-                  key={p.id}
-                  job={job}
-                  p={p}
-                  text={drafts[p.id] ?? p.post.text}
-                  busy={busy}
-                  handoff={handoffs[p.id]}
-                  poster={poster}
-                  onText={(value) => setDrafts((prev) => ({ ...prev, [p.id]: value }))}
-                  onSave={() => save(p)}
-                  onGenerate={() => generate(p.id)}
-                  onPublish={() => publishOne(p)}
-                  onHandoff={() => handoff(p)}
-                  onHandoffLink={(link) => setHandoffs((prev) => ({ ...prev, [p.id]: { link } }))}
-                  onConfirmHandoff={() => confirmHandoff(p)}
-                  onAccount={(accountId) => pickAccount(p.id, accountId)}
-                  onSaveFirst={async () => { if (drafts[p.id] !== p.post.text) await saveDraft(p); }}
-                  onEngineFinished={async () => { await load(); onChanged?.(); }}
-                />
-              ))}
-
-              <p className="text-xs text-base-content/50">
-                To keep your accounts in good standing, automatic posting is limited per account ({limits}) and stops at the first sign-in or security check. Copy and open is never limited.
-              </p>
-            </>
-          )}
-        </div>
+{content}
       </div>
     </dialog>
   );

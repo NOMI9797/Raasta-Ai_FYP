@@ -18,6 +18,7 @@ import { useSidebar } from "@/components/layout/SidebarContext";
 import TopBar from "@/components/layout/TopBar";
 import GuidanceStrip from "@/components/system/GuidanceStrip";
 import { ALL_STATUSES, CANDIDATE_STATUS, MANUAL_TRANSITIONS, STATUS_META } from "@/libs/hiring/statuses";
+import { jobHref, tabForStage } from "@/libs/hiring/job-tabs";
 import FitBadge from "../components/FitBadge";
 
 function statusBadge(status) {
@@ -262,7 +263,7 @@ export default function UnifiedCandidatesPage() {
                               <button
                                 className="btn btn-ghost btn-xs gap-1"
                                 onClick={() =>
-                                  router.push(`/dashboard/recruiter/jobs/${c.jobId}/candidates`)
+                                  router.push(jobHref(c.jobId, tabForStage(STATUS_META[c.status]?.stage)))
                                 }
                               >
                                 <ExternalLink className="h-3 w-3" /> Open

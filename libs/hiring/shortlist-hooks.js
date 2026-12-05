@@ -7,6 +7,7 @@ import { enqueue } from "./queue";
 import { notify, NOTIFICATION_TYPES } from "../notifications";
 import { isJobManagedByAgent } from "../agent/runs";
 import { requestAgentTickForJob } from "../agent/triggers";
+import { jobHref } from "./job-tabs";
 
 /**
  * Use as applyShortlist's onShortlisted (and after a manual move to shortlisted). Queues
@@ -57,7 +58,7 @@ export async function notifyScreeningComplete(result, { database = db, notifyFn 
       type: NOTIFICATION_TYPES.SCREENING_COMPLETE,
       title: `Screening finished for ${job.title}`,
       body: `${shortlisted} shortlisted, ${notShortlisted} not shortlisted.`,
-      link: `/dashboard/recruiter/jobs/${job.id}/candidates`,
+      link: jobHref(job.id, "shortlist"),
     });
   } catch (error) {
     console.error("Failed to notify screening result:", error?.message);

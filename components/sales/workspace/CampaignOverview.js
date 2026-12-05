@@ -7,7 +7,7 @@ import SalesApprovals from "@/components/sales/agent/SalesApprovals";
 import { CAMPAIGN_STEPS } from "@/libs/sales/stages";
 import ActivityFeed from "./ActivityFeed";
 
-function Panel({ title, icon: Icon, action, children, id }) {
+export function Panel({ title, icon: Icon, action, children, id }) {
   return (
     <section id={id} className="scroll-mt-4 rounded-xl border border-base-300 bg-base-100 shadow-sm">
       <header className="flex items-center gap-2 border-b border-base-200 px-5 py-3">

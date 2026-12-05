@@ -27,6 +27,7 @@ Never use real candidates' resumes or recordings in the repo.
 | `session-engine.test.js` | **critical** (see below) |
 | `session-manager.test.js` | engine attach / duplicate / close codes, audio frame limits, `answer_done` flushes STT, disconnect → resume window → abandon, restart resume, shutdown |
 | `final-evaluator.test.js` | communication score formula, missing components → renormalised, final score, `needs_review` guard, autoFinalize on/off |
+| `job-workspace.test.js` | the job workspace (`npm run test:hiring:workspace`, 19): funnel and work waiting per step, the Next line in pipeline order, tab badges, `jobHref` / old-address tabs, the timeline (agent actions matched to their records, approved by you, pending requests, applications grouped), and (database) header and timeline for a throw-away job |
 
 ### `session-engine.test.js` scenarios (fake timers, fake deps)
 Fake deps: `llm` returns scripted JSON, `tts` returns a tiny buffer, `repo` records calls in memory, `send` collects messages, `now` is controllable.
@@ -48,6 +49,19 @@ Fake deps: `llm` returns scripted JSON, `tts` returns a tiny buffer, `repo` reco
 - `scripts/interview-test-client.js <interviewToken>`: calls `/session`, connects to the WS, sends `ready`, streams the fixture WAVs as PCM frames in real time, responds `ai_done_speaking` after each `ai_speaking`, and prints all messages. Use it for the Phase 5 acceptance and the Phase 9 load test (run 3 in parallel).
 - Worker: enqueue each job type against a dev DB and assert the state changes.
 - ai-engine: `pytest` hitting each router with fixture media.
+- **Job workspace, end to end in the browser (5 Dec 2026, branch `feature/hiring-flow-restructure`):** worker on, Mailgun
+  off (emails to `.storage/outbox`). New job from Jobs → opened at 1 Post & publish → posts written for all three
+  platforms (nothing posted) → two applications through `/apply/[jobId]` with fixture resumes → the worker screened them
+  (fit 5: the fixtures are DevOps resumes, the job React) and its auto-shortlist held both back → shortlisted one by hand
+  (header followed by itself) → the worker had prepared 8 questions → invite sent → interview marked finished and
+  evaluated in the database (no live interview) → agent started from the header (Assisted): asked to publish the post
+  (approved in the Overview: job Published, live on the apply page), then for the final decision (accepted in
+  5 Decisions: Final shortlist) → Board, Activity, Stop, redirects of the old addresses, and the Decisions, Interviews
+  and Candidates pages. Found and fixed: a step tab saying "No applications yet" while everyone was at later steps; the
+  Interviews list not re-reading after an invite; the header calling an agent waiting at a checkpoint "paused" (with
+  Resume); "Published" next to "Not published yet" for a job live only on the apply page; the job's title shown twice
+  in request cards; apply-form applicants listed as "through LinkedIn" (the column's default); completed agent actions
+  worded as requests. The test job, its run, notifications, resumes and outbox email were deleted afterwards.
 
 ## 4. End-to-end demo script (for evaluation day)
 1. Log in as a recruiter → create the job "DevOps Engineer" → generate the post → (skip publishing) → open the Hiring automation card: minFitScore 70, maxShortlist 3, autoInvite on, autoFinalize off.

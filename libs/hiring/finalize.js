@@ -6,6 +6,7 @@ import { db } from "../db";
 import { candidates, interviewResponses, interviews, jobs } from "../schema";
 import { CANDIDATE_STATUS } from "./statuses";
 import { getHiringConfig } from "./config";
+import { jobHref } from "./job-tabs";
 import { chatJSON } from "../ai/llm";
 import { FINAL_SCHEMA_HINT, FINAL_SYSTEM, buildFinalUser } from "../ai/prompts/final";
 import { scrubName } from "./fit-scorer";
@@ -140,7 +141,7 @@ export async function finalizeCandidate({ candidateId, interviewId }, deps) {
     body: applied
       ? `Final score ${final.score ?? "n/a"}. Automatically moved to ${DECISION_LABELS[applied]}.`
       : `Final score ${final.score ?? "n/a"}. Suggested: ${DECISION_LABELS[suggestedDecision]}. Waiting for your decision.`,
-    link: `/dashboard/recruiter/jobs/${job.id}/candidates`,
+    link: jobHref(job.id, "decisions"),
   });
 
   return { candidateId, interviewId, jobId: job.id, finalScore: final.score, suggestedDecision, applied, fallbackSummary: Boolean(summary.fallback) };

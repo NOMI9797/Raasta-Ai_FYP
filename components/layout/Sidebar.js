@@ -9,11 +9,9 @@ import {
   Home,
   Briefcase,
   Users,
-  LayoutGrid,
   Target,
   Plug,
   Shield,
-  Bot,
   Settings,
   BarChart3,
   ChevronLeft,
@@ -41,12 +39,12 @@ const NAV = [
     icon: Briefcase,
     requireMode: "recruiter",
     children: [
+      // Jobs hold the pipeline: each job's steps, board and agent are tabs of its workspace (libs/hiring/job-tabs.js).
+      // The pages below them cover every job at once: all candidates, all interviews and what waits for you.
       { key: "recruiter-jobs", label: "Jobs", href: "/dashboard/recruiter/jobs", icon: Briefcase },
       { key: "recruiter-candidates", label: "Candidates", href: "/dashboard/recruiter/candidates", icon: Users },
-      { key: "recruiter-pipeline", label: "Pipeline", href: "/dashboard/recruiter/pipeline", icon: LayoutGrid },
       { key: "recruiter-interviews", label: "Interviews", href: "/dashboard/recruiter/interviews", icon: Video },
       { key: "recruiter-decisions", label: "Decisions", href: "/dashboard/recruiter/decisions", icon: Gavel },
-      { key: "recruiter-agent", label: "Hiring agent", href: "/dashboard/recruiter/agent", icon: Bot },
       { key: "recruiter-setup", label: "Setup guide", href: "/dashboard/recruiter/setup", icon: Activity },
     ],
   },

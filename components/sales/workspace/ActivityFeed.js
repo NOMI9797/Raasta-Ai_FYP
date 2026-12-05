@@ -5,7 +5,9 @@ import Link from "next/link";
 import { ArrowRight, Bot, Building2, Hand, History, Loader2, UserRound, XCircle } from "lucide-react";
 import { campaignHref } from "@/libs/sales/stages";
 
-const ACTORS = {
+// The feed is shared: a campaign's timeline (the default below) and a job's (components/hiring/JobWorkspace).
+
+export const ACTORS = {
   agent: { label: "Agent", icon: Bot, tone: "bg-primary/10 text-primary" },
   you: { label: "You", icon: UserRound, tone: "bg-base-200 text-base-content/70" },
   lead: { label: "Lead", icon: Building2, tone: "bg-sky-100 text-sky-700" },
@@ -18,6 +20,17 @@ const FILTERS = [
   { key: "pending", label: "Waiting for you" },
 ];
 
+/** Where a campaign's timeline comes from and how its events are drawn and linked. */
+function campaignSource(campaignId) {
+  return {
+    url: `/api/sales/campaigns/${campaignId}/activity`,
+    actors: ACTORS,
+    filters: FILTERS,
+    href: (e) => campaignHref(campaignId, e.tab, e.tab === "conversations" && e.leadId ? { lead: e.leadId } : {}),
+    emptyText: "Adding leads, writing and sending messages, replies and the agent's work all show up here.",
+  };
+}
+
 function dayLabel(iso) {
   const d = new Date(iso);
   const today = new Date();
@@ -29,12 +42,12 @@ function dayLabel(iso) {
 
 const timeOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-function Event({ e, campaignId }) {
-  const actor = ACTORS[e.actor] || ACTORS.you;
+function Event({ e, source }) {
+  const actor = source.actors[e.actor] || source.actors.you;
   const pending = e.status === "pending";
   const failed = e.status === "failed";
   const Icon = pending ? Hand : actor.icon;
-  const href = campaignHref(campaignId, e.tab, e.tab === "conversations" && e.leadId ? { lead: e.leadId } : {});
+  const href = source.href(e);
   return (
     <li className="group flex gap-3 py-2.5">
       <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${pending ? "bg-warning/15 text-warning" : actor.tone}`} title={actor.label}>
@@ -66,20 +79,21 @@ function Event({ e, campaignId }) {
  * What happened in a campaign, newest first: your work, the agent's work and the leads' answers.
  * `compact` shows the latest few without filters (Overview); otherwise the full timeline (Activity tab).
  */
-export default function ActivityFeed({ campaignId, compact = false, limit = compact ? 8 : 300, refreshKey = 0, live = false }) {
+export default function ActivityFeed({ campaignId, source: given = null, compact = false, limit = compact ? 8 : 300, refreshKey = 0, live = false }) {
+  const source = useMemo(() => given || campaignSource(campaignId), [given, campaignId]);
   const [data, setData] = useState(null);
   const [filter, setFilter] = useState("all");
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/sales/campaigns/${campaignId}/activity?limit=${limit}`);
+      const res = await fetch(`${source.url}?limit=${limit}`);
       const json = await res.json();
       if (res.ok) setData(json);
       else setData((d) => d || { events: [], totals: {} });
     } catch {
       setData((d) => d || { events: [], totals: {} });
     }
-  }, [campaignId, limit]);
+  }, [source, limit]);
 
   useEffect(() => {
     load();
@@ -112,14 +126,14 @@ export default function ActivityFeed({ campaignId, compact = false, limit = comp
   if (!data) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>;
 
   const totals = data.totals || {};
-  const counts = { all: data.events.length, agent: totals.agent || 0, you: totals.you || 0, lead: totals.lead || 0, pending: totals.pending || 0 };
+  const counts = { all: data.events.length, ...totals, pending: totals.pending || 0 };
 
   if (!data.events.length) {
     return (
       <div className="rounded-xl border border-dashed border-base-300 p-8 text-center">
         <History className="mx-auto h-7 w-7 opacity-40" />
         <p className="mt-2 text-sm font-medium">Nothing has happened yet</p>
-        <p className="mt-1 text-xs text-base-content/55">Adding leads, writing and sending messages, replies and the agent&apos;s work all show up here.</p>
+        <p className="mt-1 text-xs text-base-content/55">{source.emptyText}</p>
       </div>
     );
   }
@@ -128,14 +142,14 @@ export default function ActivityFeed({ campaignId, compact = false, limit = comp
     <div className="space-y-3">
       {!compact && (
         <div className="flex flex-wrap gap-1">
-          {FILTERS.map((f) => (
+          {source.filters.map((f) => (
             <button
               key={f.key}
               type="button"
               onClick={() => setFilter(f.key)}
               className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors ${filter === f.key ? "bg-primary text-primary-content" : "bg-base-200 text-base-content/70 hover:bg-base-300"}`}
             >
-              {f.label} <span className="tabular-nums opacity-70">{counts[f.key]}</span>
+              {f.label} <span className="tabular-nums opacity-70">{counts[f.key] || 0}</span>
             </button>
           ))}
         </div>
@@ -147,7 +161,7 @@ export default function ActivityFeed({ campaignId, compact = false, limit = comp
           <section key={g.label}>
             <h4 className="sticky top-0 z-[1] bg-base-100 py-1 text-[11px] font-semibold uppercase tracking-wider text-base-content/45">{g.label}</h4>
             <ul className="divide-y divide-base-200">
-              {g.events.map((e) => <Event key={e.id} e={e} campaignId={campaignId} />)}
+              {g.events.map((e) => <Event key={e.id} e={e} source={source} />)}
             </ul>
           </section>
         ))
