@@ -308,6 +308,10 @@ Sales work merged from the `sales-pipeline` branch (numbered after the hiring mi
 - `0019_sales_conversations.sql`: `conversation_messages` (every email in a lead's thread, matched by Message-ID) and the lead's `conversation_status`, `last_reply_at`, `follow_ups_sent`, `next_follow_up_at`.
 - `0020_sales_meetings.sql`: `meetings` (offered times, booked calls, calendar invite UID) and `sales_settings` (meeting hours, link, length, follow-up days).
 
+## 7h. Migration `drizzle/0021_workflow_job_pause.sql` (campaign workflow pause)
+
+`workflow_jobs.paused_at`, `resumed_at` and `pause_count` (default `0`). They were already in `libs/schema.js` and `libs/schema.ts` but no migration created them, so a database built from the SQL files failed on every Drizzle query of `workflow_jobs` (starting, pausing, resuming or reading a campaign workflow). Idempotent; apply it the same way: `psql "$DATABASE_URL" -f drizzle/0021_workflow_job_pause.sql`.
+
 ## 8. `libs/hiring/statuses.js`
 
 ```js
