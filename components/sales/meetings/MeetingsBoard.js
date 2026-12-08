@@ -100,7 +100,7 @@ function MeetingCard({ meeting, onChanged, showCampaign = true }) {
           {meeting.status === "confirmed" && past && (
             <>
               <button className="btn btn-ghost btn-sm gap-1" disabled={busy} onClick={() => update({ status: "no_show" }, "Marked as no-show")}><CalendarX className="h-4 w-4" /> They didn&apos;t show</button>
-              <button className="btn btn-success btn-sm gap-1" disabled={busy} onClick={() => update({ status: "completed" }, "Marked as held")}><CheckCircle2 className="h-4 w-4" /> Meeting held</button>
+              <button className="btn btn-primary btn-sm gap-1" disabled={busy} onClick={() => update({ status: "completed" }, "Marked as held")}><CheckCircle2 className="h-4 w-4" /> Meeting held</button>
             </>
           )}
           <button className="btn btn-ghost btn-sm" disabled={busy} onClick={cancel}>Cancel meeting</button>
@@ -158,7 +158,7 @@ export default function MeetingsBoard({ campaignId = null }) {
       {showSettings && <MeetingSettings onSaved={load} />}
 
       {data.meetings.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-base-300 p-10 text-center">
+        <div className="rounded-xl border border-dashed border-base-300 bg-base-100 p-10 text-center">
           <CalendarCheck className="h-8 w-8 mx-auto opacity-40" />
           <p className="font-semibold mt-2">No meetings yet</p>
           <p className="text-sm text-base-content/60">When a lead wants to talk, the agent offers your free times and books the one they pick. It shows up here.</p>

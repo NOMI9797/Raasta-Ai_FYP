@@ -3,8 +3,9 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, ChevronRight, Loader2, RefreshCw } from "lucide-react";
+import { ArrowRight, Loader2, RefreshCw } from "lucide-react";
 import DashboardShell from "@/components/layout/DashboardShell";
+import { usePageCrumb } from "@/components/layout/PageCrumbs";
 import { Funnel, NextStep, WorkspaceTabs } from "@/components/sales/workspace/CampaignHeader";
 import { AgentBanner, AgentSwitch } from "@/components/sales/workspace/CampaignAgent";
 import useRefreshAfterChanges from "@/components/sales/workspace/useRefreshAfterChanges";
@@ -22,9 +23,9 @@ import PublishPanel from "@/app/dashboard/recruiter/components/PublishPanel";
 import { JOBS_PATH, JOB_STEPS, JOB_TABS, getJobTab } from "@/libs/hiring/job-tabs";
 
 const JOB_STATUS = {
-  draft: { label: "Draft", dot: "bg-slate-400" },
-  published: { label: "Published", dot: "bg-emerald-500" },
-  closed: { label: "Closed", dot: "bg-sky-500" },
+  draft: { label: "Draft", dot: "bg-base-content/40" },
+  published: { label: "Published", dot: "bg-success" },
+  closed: { label: "Closed", dot: "bg-base-content/40" },
 };
 const PLATFORM_CHIP = { linkedin: ["in", "LinkedIn", "bg-[#0a66c2]"], rozee: ["RZ", "Rozee.pk", "bg-emerald-600"], indeed: ["Id", "Indeed", "bg-[#2557a7]"] };
 
@@ -102,16 +103,11 @@ function StepContent({ tab, job, onJobChanged, refreshKey }) {
 
 function JobHeader({ summary, activeTab, onSelect, onAgentChanged, onLaunchAgent }) {
   const { job } = summary;
+  usePageCrumb(job.title); // the top bar reads "Hiring › Jobs › <title>"
   const status = JOB_STATUS[job.status] || JOB_STATUS.draft;
   const live = Object.entries(job.published || {}).filter(([, v]) => v);
   return (
     <div className="space-y-4">
-      <nav className="flex items-center gap-1 text-xs text-base-content/55" aria-label="Breadcrumb">
-        <Link href={JOBS_PATH} className="hover:text-primary">Jobs</Link>
-        <ChevronRight className="h-3 w-3" />
-        <span className="truncate text-base-content/80">{job.title}</span>
-      </nav>
-
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 max-w-2xl">
           <div className="flex flex-wrap items-center gap-2">
@@ -121,7 +117,7 @@ function JobHeader({ summary, activeTab, onSelect, onAgentChanged, onLaunchAgent
             </span>
           </div>
           {(job.location || job.employmentType || job.experienceRange) && (
-            <p className="mt-1 text-sm text-base-content/65">{[job.location, job.locationType, job.employmentType, job.experienceRange && `${job.experienceRange} experience`].filter(Boolean).join(" · ")}</p>
+            <p className="mt-1 text-sm text-base-content/65">{[job.location, job.locationType, job.employmentType, job.experienceRange && `${job.experienceRange} experience`].filter(Boolean).map((v) => String(v).replace(/_/g, "-")).map((v, i) => (i === 0 ? v : v.charAt(0).toUpperCase() + v.slice(1))).join(" · ")}</p>
           )}
           <div className="mt-2 flex flex-wrap gap-1.5">
             {live.length === 0 ? (

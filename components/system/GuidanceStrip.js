@@ -39,32 +39,44 @@ export default function GuidanceStrip({ feature, showNext = false }) {
     }
   };
 
+  // Slim one-line notices: tinted, not shouting. Same actions as before (Start now, Open setup, the next step).
+  const notice = (tone) =>
+    `flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 text-sm ${
+      {
+        error: "border-error/30 bg-error/5",
+        warning: "border-warning/30 bg-warning/5",
+        info: "border-base-300 bg-base-200/60",
+        primary: "border-primary/20 bg-primary/5",
+      }[tone]
+    }`;
+  const smallBtn = "btn btn-xs h-7 min-h-0 px-3 !normal-case gap-1";
+
   const alerts = [];
   if (infraDown.length) {
     alerts.push(
-      <div key="infra" role="alert" className="alert alert-error text-sm items-start">
-        <ShieldAlert className="h-4 w-4 mt-0.5 shrink-0" />
-        <div className="flex-1">
-          <p className="font-semibold">{status.summary}</p>
-          <p className="text-xs opacity-80">{infraDown[0].hint}</p>
-        </div>
-        <Link href={SETUP_PATH} className="btn btn-sm !normal-case">Open setup</Link>
+      <div key="infra" role="alert" className={notice("error")}>
+        <ShieldAlert className="h-4 w-4 text-error shrink-0" aria-hidden="true" />
+        <p className="flex-1 min-w-[12rem]">
+          <span className="font-medium">{status.summary}</span>{" "}
+          <span className="text-base-content/65">{infraDown[0].hint}</span>
+        </p>
+        <Link href={SETUP_PATH} className={`${smallBtn} btn-outline`}>Open setup</Link>
       </div>
     );
   } else if (missing.length) {
     alerts.push(
-      <div key="missing" role="alert" className="alert alert-warning text-sm items-start">
-        <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-        <div className="flex-1">
-          <p className="font-semibold">{`The ${names(missing)} ${missing.length === 1 ? "is" : "are"} not running.`}</p>
-          <p className="text-xs opacity-80">{FEATURE_WHY[feature]}</p>
-        </div>
+      <div key="missing" role="alert" className={notice("warning")}>
+        <AlertTriangle className="h-4 w-4 text-warning shrink-0" aria-hidden="true" />
+        <p className="flex-1 min-w-[12rem]">
+          <span className="font-medium">{`The ${names(missing)} ${missing.length === 1 ? "is" : "are"} not running.`}</span>{" "}
+          <span className="text-base-content/65">{FEATURE_WHY[feature]}</span>
+        </p>
         {booting || starting ? (
-          <span className="flex items-center gap-1 text-xs"><Loader2 className="h-4 w-4 animate-spin" /> Starting</span>
+          <span className="flex items-center gap-1 text-xs text-base-content/70"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Starting</span>
         ) : startable ? (
-          <button type="button" className="btn btn-sm !normal-case gap-1" onClick={start}><Play className="h-3.5 w-3.5" /> Start now</button>
+          <button type="button" className={`${smallBtn} btn-warning`} onClick={start}><Play className="h-3 w-3" /> Start now</button>
         ) : (
-          <Link href={SETUP_PATH} className="btn btn-sm !normal-case">Setup guide</Link>
+          <Link href={SETUP_PATH} className={`${smallBtn} btn-outline`}>Setup guide</Link>
         )}
       </div>
     );
@@ -73,13 +85,13 @@ export default function GuidanceStrip({ feature, showNext = false }) {
   for (const item of guidance?.attention || []) {
     if (item.id === "worker-waiting" && missing.length) continue; // the warning above already says it
     alerts.push(
-      <div key={item.id} role="status" className="alert alert-info text-sm">
-        <Compass className="h-4 w-4 shrink-0" />
-        <div className="flex-1">
-          <p className="font-semibold">{item.title}</p>
-          <p className="text-xs opacity-80">{item.detail}</p>
-        </div>
-        <Link href={item.href} className="btn btn-sm !normal-case">{item.cta}</Link>
+      <div key={item.id} role="status" className={notice("info")}>
+        <Compass className="h-4 w-4 text-info shrink-0" aria-hidden="true" />
+        <p className="flex-1 min-w-[12rem]">
+          <span className="font-medium">{item.title}</span>{" "}
+          <span className="text-base-content/65">{item.detail}</span>
+        </p>
+        <Link href={item.href} className={`${smallBtn} btn-outline`}>{item.cta}</Link>
       </div>
     );
   }
@@ -87,13 +99,13 @@ export default function GuidanceStrip({ feature, showNext = false }) {
   const next = guidance?.next;
   if (showNext && next && alerts.length === 0) {
     alerts.push(
-      <div key="next" className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm">
-        <Compass className="h-4 w-4 text-primary shrink-0" />
-        <div className="flex-1 min-w-[12rem]">
-          <p className="font-semibold">Next: {next.title}</p>
-          <p className="text-xs text-base-content/70">{next.detail}</p>
-        </div>
-        <Link href={next.href} className="btn btn-primary btn-sm !normal-case gap-1">{next.cta} <ArrowRight className="h-3.5 w-3.5" /></Link>
+      <div key="next" className={notice("primary")}>
+        <Compass className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+        <p className="flex-1 min-w-[12rem]">
+          <span className="font-medium">Next: {next.title}</span>{" "}
+          <span className="text-base-content/65">{next.detail}</span>
+        </p>
+        <Link href={next.href} className={`${smallBtn} btn-primary`}>{next.cta} <ArrowRight className="h-3 w-3" /></Link>
       </div>
     );
   }

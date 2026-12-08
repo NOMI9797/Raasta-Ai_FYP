@@ -267,7 +267,7 @@ export default function JobBoardSearch({ platform, campaignId, onImported }) {
           </ul>
         </section>
       ) : searched ? (
-        <div className="rounded-xl border border-dashed border-base-300 p-8 text-center">
+        <div className="rounded-xl border border-dashed border-base-300 bg-base-100 p-8 text-center">
           <Search className="mx-auto h-7 w-7 opacity-40" />
           <p className="mt-2 font-medium">No job posts found</p>
           <p className="text-sm text-base-content/60">Try other keywords, a wider location, or a longer time range.</p>

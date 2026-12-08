@@ -56,9 +56,9 @@ describe("Lead stages", () => {
   });
 
   test("fit colours: strong, possible, poor", () => {
-    assert.match(leadStage(company({ sourceData: { fit: { score: 80 } } }), true).tone, /emerald/);
-    assert.match(leadStage(company({ sourceData: { fit: { score: 55 } } }), true).tone, /amber/);
-    assert.match(leadStage(company({ sourceData: { fit: { score: 30 } } }), true).tone, /rose/);
+    assert.match(leadStage(company({ sourceData: { fit: { score: 80 } } }), true).tone, /success/);
+    assert.match(leadStage(company({ sourceData: { fit: { score: 55 } } }), true).tone, /warning/);
+    assert.match(leadStage(company({ sourceData: { fit: { score: 30 } } }), true).tone, /error/);
   });
 
   test("a job post without a company name can't become a lead", () => {

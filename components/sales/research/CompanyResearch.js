@@ -233,7 +233,7 @@ export default function CompanyResearch({ campaignId, platform }) {
   }
 
   if (!leads.length) {
-    return <p className="text-sm text-base-content/60 rounded-lg border border-dashed border-base-300 p-6 text-center">No companies from this platform yet. Find some in step 2.</p>;
+    return <p className="text-sm text-base-content/60 rounded-lg border border-dashed border-base-300 bg-base-100 p-6 text-center">No companies from this platform yet. Find some in step 2.</p>;
   }
 
   return (

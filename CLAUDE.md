@@ -97,4 +97,6 @@ npm run sync:mediapipe # once: puts the camera-tracking runtime and face model u
 | New: candidate interview room (incl. in-browser camera tracking: `lib/behavior-{tracker,features}.js`) | `app/interview/[token]/` |
 | New: recruiter Behaviour tab | `app/dashboard/recruiter/interviews/[interviewId]/components/BehaviorTab.js` |
 | Demo test script (hiring pipeline, 7 stages; expected values are hand-derived, see the doc before changing a case) | `tests/demo/`, `docs/ai-hiring/22-demo-test-cases.md` |
+| Design system (brand colours in the DaisyUI themes, logo, one nav config, shared page header, calm alerts/badges) | `tailwind.config.js`, `app/globals.css`, `components/brand/Logo.js`, `components/layout/{nav,Sidebar,TopBar,DashboardShell}.js`, `components/ui/PageHeader.js`; every dashboard page uses `DashboardShell` |
+| Landing page | `app/page.js`, `components/{Header,Hero,FAQ,CTA,Footer}.js`, `components/landing/` |
 | Feature docs | `docs/ai-hiring/` |

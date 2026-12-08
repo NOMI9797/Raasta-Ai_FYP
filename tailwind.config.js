@@ -12,7 +12,7 @@ module.exports = {
     extend: {
       backgroundImage: {
         gradient:
-          "linear-gradient(60deg, #6366F1, #4F46E5, #4338CA, #a166ab, #5073b8, #1098ad, #07b39b, #6fba82)",
+          "linear-gradient(60deg, #4F46E5, #6366F1, #7C3AED, #4F46E5)",
       },
       animation: {
         opacity: "opacity 0.25s ease-in-out",
@@ -62,37 +62,41 @@ module.exports = {
   },
   plugins: [require("daisyui")],
   daisyui: {
+    // Raasta-AI brand: one indigo, a violet partner, slate neutrals and clear status colours.
+    // base-100 = page and cards, base-200 = quiet panels and sidebar, base-300 = borders and dividers.
     themes: [
       {
         reachly: {
-          "primary": "#6366F1",        // Electric Indigo - main brand color
-          "primary-focus": "#4F46E5",  // Darker Indigo for focus states
-          "primary-content": "#ffffff", // White text on primary
-          "secondary": "#F9B095",      // No Way Rosé - softer accent
-          "secondary-focus": "#f7a285", // Darker shade for focus
-          "secondary-content": "#2F3035", // Dark text on secondary
-          "accent": "#E6E4E6",         // Violet Essence - subtle highlight
-          "accent-focus": "#d6d4d6",   // Darker shade for focus
-          "accent-content": "#2F3035", // Dark text on accent
-          "neutral": "#2F3035",        // Night Black - text and borders
-          "neutral-focus": "#252529",  // Darker shade for focus
-          "neutral-content": "#FDFCFC", // Light text on neutral
-          "base-100": "#FDFCFC",       // Brilliance - main background
-          "base-200": "#E6E4E6",       // Violet Essence - secondary background
-          "base-300": "#B1B1B1",       // Palladium - tertiary background
-          "base-content": "#2F3035",   // Dark text on light background
-          "info": "#5073b8",           // Info blue
-          "success": "#07b39b",        // Success green
-          "warning": "#f79533",        // Warning orange
-          "error": "#ef4e7b",          // Error pink
-          
-          // Custom border radius for rounded but not full round
+          "primary": "#4F46E5",          // Raasta indigo (white text: 6.3:1)
+          "primary-focus": "#4338CA",
+          "primary-content": "#ffffff",
+          "secondary": "#7C3AED",        // violet partner for highlights
+          "secondary-focus": "#6D28D9",
+          "secondary-content": "#ffffff",
+          "accent": "#0E7490",           // teal for links and focus accents (5.4:1 on white)
+          "accent-focus": "#155E75",
+          "accent-content": "#ffffff",
+          "neutral": "#1E293B",
+          "neutral-focus": "#0F172A",
+          "neutral-content": "#F8FAFC",
+          "base-100": "#FFFFFF",
+          "base-200": "#F5F6FA",
+          "base-300": "#E3E6EE",
+          "base-content": "#0F172A",
+          "info": "#2563EB",
+          "info-content": "#ffffff",
+          "success": "#047857",          // emerald 700: 5.5:1 as text on white
+          "success-content": "#ffffff",
+          "warning": "#B45309",          // amber 700: 5:1 as text on white
+          "warning-content": "#ffffff",
+          "error": "#DC2626",
+          "error-content": "#ffffff",
           "--rounded-box": "0.75rem",
-          "--rounded-btn": "0.5rem", 
+          "--rounded-btn": "0.5rem",
           "--rounded-badge": "0.375rem",
-          "--animation-btn": "0.25s",
+          "--animation-btn": "0.2s",
           "--animation-input": "0.2s",
-          "--btn-focus-scale": "0.95",
+          "--btn-focus-scale": "0.98",
           "--border-btn": "1px",
           "--tab-border": "1px",
           "--tab-radius": "0.5rem",
@@ -100,34 +104,36 @@ module.exports = {
       },
       {
         "reachly-dark": {
-          "primary": "#6366F1",        // Electric Indigo - main brand color
-          "primary-focus": "#4F46E5",  // Darker Indigo for focus states
-          "primary-content": "#ffffff", // White text on primary
-          "secondary": "#F9B095",      // Keep same No Way Rosé - softer accent
-          "secondary-focus": "#f7a285", // Darker shade for focus
-          "secondary-content": "#1a1a1a", // Dark text on secondary
-          "accent": "#E6E4E6",         // Keep same Violet Essence - subtle highlight
-          "accent-focus": "#d6d4d6",   // Darker shade for focus
-          "accent-content": "#1a1a1a", // Dark text on accent
-          "neutral": "#FDFCFC",        // Light text for dark mode
-          "neutral-focus": "#e8e8e8",  // Slightly darker
-          "neutral-content": "#2F3035", // Dark backgrounds
-          "base-100": "#1a1a1a",       // Dark background
-          "base-200": "#2F3035",       // Night Black as secondary background
-          "base-300": "#404040",       // Darker tertiary background
-          "base-content": "#FDFCFC",   // Light text on dark background
-          "info": "#5073b8",           // Keep same info blue
-          "success": "#07b39b",        // Keep same success green
-          "warning": "#f79533",        // Keep same warning orange
-          "error": "#ef4e7b",          // Keep same error pink
-          
-          // Custom border radius for rounded but not full round
+          "primary": "#6366F1",
+          "primary-focus": "#4F46E5",
+          "primary-content": "#ffffff",
+          "secondary": "#A78BFA",
+          "secondary-focus": "#8B5CF6",
+          "secondary-content": "#1E1B4B",
+          "accent": "#22D3EE",
+          "accent-focus": "#06B6D4",
+          "accent-content": "#083344",
+          "neutral": "#E2E8F0",
+          "neutral-focus": "#CBD5E1",
+          "neutral-content": "#0F172A",
+          "base-100": "#0F1218",
+          "base-200": "#161A22",
+          "base-300": "#273041",
+          "base-content": "#E6E9F0",
+          "info": "#60A5FA",
+          "info-content": "#0B1220",
+          "success": "#34D399",
+          "success-content": "#052E1F",
+          "warning": "#FBBF24",
+          "warning-content": "#2B1A02",
+          "error": "#F87171",
+          "error-content": "#2A0707",
           "--rounded-box": "0.75rem",
-          "--rounded-btn": "0.5rem", 
+          "--rounded-btn": "0.5rem",
           "--rounded-badge": "0.375rem",
-          "--animation-btn": "0.25s",
+          "--animation-btn": "0.2s",
           "--animation-input": "0.2s",
-          "--btn-focus-scale": "0.95",
+          "--btn-focus-scale": "0.98",
           "--border-btn": "1px",
           "--tab-border": "1px",
           "--tab-radius": "0.5rem",

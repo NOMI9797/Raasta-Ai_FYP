@@ -117,7 +117,7 @@ export default function InterviewsTable({ jobId: fixedJobId = null, refreshKey =
         {loading ? (
           <div className="flex justify-center py-16"><Loader2 className="animate-spin text-primary" size={24} /></div>
         ) : rows.length === 0 ? (
-          <div className="bg-base-200 border border-dashed border-base-300 rounded-xl p-10 text-center">
+          <div className="bg-base-100 border border-dashed border-base-300 rounded-xl p-10 text-center">
             <Video size={28} className="mx-auto text-base-content/20 mb-2" />
             <p className="font-semibold">{filtered ? "No interviews match these filters" : "No interviews yet"}</p>
             <p className="text-sm text-base-content/60 mt-1">

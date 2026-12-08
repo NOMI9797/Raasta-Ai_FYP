@@ -22,9 +22,12 @@ import {
   Check,
   Eye,
   EyeOff,
+  Settings,
 } from "lucide-react";
 import DashboardShell from "@/components/layout/DashboardShell";
+import PageHeader from "@/components/ui/PageHeader";
 import { DARK_THEME, LIGHT_THEME, getTheme, onThemeChange, setTheme } from "@/components/layout/theme";
+import { getPresentation, onPresentationChange, setPresentation } from "@/components/layout/presentation";
 import { markNotificationsRead, metaFor, notificationKeys, timeAgo, useNow } from "@/components/layout/notification-utils";
 
 const MODES = [
@@ -377,10 +380,16 @@ function SecuritySection({ session, update }) {
 
 function AppearanceSection() {
   const [theme, setThemeState] = useState(LIGHT_THEME);
+  const [presenting, setPresenting] = useState(false);
 
   useEffect(() => {
     setThemeState(getTheme());
     return onThemeChange(setThemeState);
+  }, []);
+
+  useEffect(() => {
+    setPresenting(getPresentation());
+    return onPresentationChange(setPresenting);
   }, []);
 
   return (
@@ -406,6 +415,18 @@ function AppearanceSection() {
           );
         })}
       </div>
+      <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-base-300 p-3">
+        <input
+          type="checkbox"
+          className="toggle toggle-primary toggle-sm mt-0.5"
+          checked={presenting}
+          onChange={(e) => setPresentation(e.target.checked)}
+        />
+        <span className="min-w-0">
+          <span className="block font-medium">Presentation mode</span>
+          <span className="block text-xs text-base-content/60">Bigger text and stronger contrast for a projector or a shared screen.</span>
+        </span>
+      </label>
     </Section>
   );
 }
@@ -584,13 +605,8 @@ export default function SettingsPage() {
           <span className="loading loading-spinner loading-lg text-primary" />
         </div>
       ) : (
-        <div className="p-6 space-y-6 max-w-7xl mx-auto">
-          <div>
-            <h1 className="text-2xl font-bold">Settings</h1>
-            <p className="text-sm text-base-content/70 mt-1">
-              Manage your profile, workspaces, security and preferences.
-            </p>
-          </div>
+        <div className="p-4 md:p-6 space-y-6 max-w-7xl">
+          <PageHeader icon={Settings} title="Settings" description="Your profile, workspaces, notifications, security and appearance." />
 
           {/* Account settings on the left, preferences on the right on wide screens */}
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">

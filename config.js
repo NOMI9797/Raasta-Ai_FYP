@@ -3,7 +3,7 @@ import themes from "daisyui/src/theming/themes";
 const config = {
   appName: "Raasta-AI",
   appDescription:
-    "AI-powered LinkedIn outreach and recruitment automation. Run your entire B2B sales and hiring pipeline on autopilot.",
+    "AI-powered recruitment and client acquisition: AI resume screening, browser-based AI interviews, and researched outreach to the clients you want.",
   domainName: "reachly.ai",
   crisp: {
     id: "",

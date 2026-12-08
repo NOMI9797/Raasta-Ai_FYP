@@ -13,7 +13,7 @@ import { useRedisWorkflow } from "../hooks/useRedisWorkflow";
 
 // sourceFilter shows only one platform's leads (the sales Research step passes "linkedin");
 // without onBack there is no Back button (the page around it has its own navigation)
-export default function CampaignWorkspace({ campaign, onBack, sourceFilter }) {
+export default function CampaignWorkspace({ campaign, onBack, sourceFilter, embedded = false }) {
   const { alert } = useDialog();
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -167,7 +167,7 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter }) {
   return (
     <div className={`flex flex-col h-full overflow-hidden ${isFullscreen ? "fixed inset-0 z-50 bg-base-100" : ""}`}>
       {/* Modern Campaign Header with Stats */}
-      <div className="bg-gradient-to-r from-primary/5 to-secondary/5 border-b border-base-300 px-6 py-2 flex-shrink-0">
+      <div className="bg-base-200/60 border-b border-base-300 px-4 py-2 flex-shrink-0">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-6">
             {onBack && (
@@ -180,6 +180,8 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter }) {
               </button>
             )}
 
+            {/* Inside the campaign workspace the name and numbers are already in its header: show them only full screen */}
+            {(!embedded || isFullscreen) && (
             <div className="flex items-center gap-4">
               <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center">
                 <Target className="h-5 w-5 text-primary-content" />
@@ -191,11 +193,15 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter }) {
                 )}
               </div>
             </div>
+            )}
+            {embedded && !isFullscreen && (
+              <p className="text-sm text-base-content/70">Pick a lead to read their posts and write a message.</p>
+            )}
           </div>
 
           {/* Quick Stats */}
           <div className="flex items-center gap-6">
-            <div className="flex items-center gap-4">
+            <div className={`flex items-center gap-4 ${embedded ? "hidden" : ""}`}>
               <div className="text-center">
                 <div className="text-2xl font-bold text-primary">{leads?.length || 0}</div>
                 <div className="text-xs text-base-content/60">Leads</div>

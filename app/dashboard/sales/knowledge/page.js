@@ -6,6 +6,7 @@ import {
   AlertTriangle, BookOpen, CheckCircle2, CircleDashed, Clock, FileText, Globe, Layers, Loader2, PenLine, Pencil, Plus, Search, Sparkles, Trash2, X,
 } from "lucide-react";
 import DashboardShell from "@/components/layout/DashboardShell";
+import PageHeader from "@/components/ui/PageHeader";
 import AddKnowledge from "@/components/sales/knowledge/AddKnowledge";
 import AskKnowledge from "@/components/sales/knowledge/AskKnowledge";
 import { useDialog } from "@/components/ui/DialogProvider";
@@ -195,17 +196,13 @@ export default function KnowledgeBasePage() {
 
   return (
     <DashboardShell title="Knowledge base" activeSection="sales-knowledge">
-      <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary"><BookOpen className="h-6 w-6" /></span>
-            <div>
-              <h1 className="text-2xl font-bold leading-tight">Knowledge base</h1>
-              <p className="max-w-2xl text-sm text-base-content/60">What the sales agent knows about your company. It answers clients only from this, and asks you when the answer isn&apos;t here.</p>
-            </div>
-          </div>
-          <button className="btn btn-primary btn-sm gap-1" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add information</button>
-        </header>
+      <div className="max-w-7xl space-y-6 p-4 md:p-6">
+        <PageHeader
+          icon={BookOpen}
+          title="Knowledge base"
+          description="What the sales agent knows about your company. It answers clients only from this, and asks you when the answer isn't here."
+          actions={<button className="btn btn-primary btn-sm gap-1" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add information</button>}
+        />
 
         {!data ? (
           <div className="flex justify-center py-16"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>

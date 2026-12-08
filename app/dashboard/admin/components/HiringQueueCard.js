@@ -77,7 +77,7 @@ export default function HiringQueueCard() {
   const stuck = queue && !worker.active && ((waiting ?? 0) > 0 || queue.delayed > 0);
 
   return (
-    <section className="bg-base-200 rounded-xl shadow-sm border border-base-300" aria-labelledby="hiring-queue-title">
+    <section className="bg-base-100 rounded-xl shadow-sm border border-base-300" aria-labelledby="hiring-queue-title">
       <div className="px-4 py-3 border-b border-base-300 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="hiring-queue-title" className="font-semibold text-base-content">Hiring queue</h2>

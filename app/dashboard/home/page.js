@@ -26,6 +26,7 @@ import {
   Users,
 } from "lucide-react";
 import DashboardShell from "@/components/layout/DashboardShell";
+import StatTile from "@/components/ui/StatTile";
 import { useSystemStatus } from "@/components/system/useSystem";
 import {
   markNotificationsRead,
@@ -87,10 +88,10 @@ export default function HomePage() {
 
   return (
     <DashboardShell title="Home" activeSection="home">
-      <div className="p-6 space-y-6 max-w-7xl mx-auto">
+      <div className="p-4 md:p-6 space-y-6 max-w-7xl">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold">
+            <h1 className="text-2xl font-bold tracking-tight">
               {greeting(today?.getHours())}
               {firstName ? `, ${firstName}` : ""}
             </h1>
@@ -114,6 +115,13 @@ export default function HomePage() {
         </div>
 
         {sessionRecruiter && <SystemBanner />}
+
+        {!loading && (
+          <GetStartedCard
+            showRecruiter={sessionRecruiter && recruiter && recruiter.jobs.total === 0}
+            showSales={sessionSales && sales && sales.campaigns.total === 0}
+          />
+        )}
 
         {overview.isError && (
           <div className="alert alert-error" role="alert">
@@ -140,11 +148,80 @@ export default function HomePage() {
   );
 }
 
+/* ---------- first visit ---------- */
+
+// Shown until the first job or campaign exists: the whole flow in three steps, each with one clear action.
+function GetStartedCard({ showRecruiter, showSales }) {
+  if (!showRecruiter && !showSales) return null;
+  const flows = [
+    showRecruiter && {
+      key: "hiring",
+      icon: Briefcase,
+      title: "Hire with AI",
+      steps: [
+        ["Create a job", "Describe the role; Raasta writes the post."],
+        ["Publish and collect applications", "Share the apply link or post on LinkedIn, Rozee.pk and Indeed."],
+        ["Let AI screen and interview", "Resumes are scored, the best are invited to the Raasta AI Interviewer."],
+      ],
+      cta: { href: "/dashboard/recruiter/jobs", label: "Create your first job" },
+    },
+    showSales && {
+      key: "sales",
+      icon: Target,
+      title: "Find clients with AI",
+      steps: [
+        ["Create a campaign", "Who you want to reach and on which platforms."],
+        ["Find and research leads", "People on LinkedIn or companies hiring on job boards."],
+        ["Send AI-written outreach", "Review the messages, then invite and follow up."],
+      ],
+      cta: { href: "/dashboard/sales/campaigns", label: "Create your first campaign" },
+    },
+  ].filter(Boolean);
+
+  return (
+    <section className="rounded-xl border border-primary/20 bg-gradient-to-br from-primary/5 via-base-100 to-secondary/5 p-5 md:p-6">
+      <div className="flex items-center gap-2">
+        <CheckCircle2 className="h-5 w-5 text-primary" aria-hidden="true" />
+        <h2 className="text-lg font-semibold">Get started</h2>
+      </div>
+      <p className="mt-1 text-sm text-base-content/65">Three steps to your first results. You can do each by hand or let the agent run them.</p>
+      <div className={`mt-5 grid gap-4 ${flows.length > 1 ? "md:grid-cols-2" : ""}`}>
+        {flows.map(({ key, icon: Icon, title, steps, cta }) => (
+          <div key={key} className="rounded-xl border border-base-300 bg-base-100 p-5">
+            <div className="flex items-center gap-2 font-semibold">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              </span>
+              {title}
+            </div>
+            <ol className="mt-4 space-y-3">
+              {steps.map(([head, hint], i) => (
+                <li key={head} className="flex gap-3">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-base-300 text-xs font-semibold text-base-content/70">
+                    {i + 1}
+                  </span>
+                  <div>
+                    <p className="text-sm font-medium">{head}</p>
+                    <p className="text-xs text-base-content/60">{hint}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <Link href={cta.href} className="btn btn-primary btn-sm mt-5 gap-1">
+              {cta.label} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /* ---------- shared pieces ---------- */
 
 function Card({ title, icon: Icon, action, children, className = "" }) {
   return (
-    <section className={`card bg-base-100 border border-base-300 ${className}`}>
+    <section className={`card bg-base-100 border border-base-300 shadow-sm ${className}`}>
       <div className="card-body p-5 gap-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold flex items-center gap-2">
@@ -159,36 +236,11 @@ function Card({ title, icon: Icon, action, children, className = "" }) {
 }
 
 function SectionTitle({ children }) {
-  return <h2 className="text-xs font-semibold uppercase tracking-wider text-base-content/60">{children}</h2>;
+  return <h2 className="text-sm font-semibold text-base-content/80">{children}</h2>;
 }
 
-function StatCard({ icon: Icon, label, value, sub, href, tone = "text-base-content", loading }) {
-  const body = (
-    <div className="card-body p-4 gap-3">
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 bg-base-200 rounded-lg flex items-center justify-center shrink-0">
-          <Icon className="h-5 w-5 text-base-content/70" />
-        </div>
-        <div className="min-w-0">
-          <div className="text-xs uppercase tracking-wider text-base-content/60 truncate">{label}</div>
-          {loading ? (
-            <div className="skeleton h-8 w-14 mt-1" />
-          ) : (
-            <div className={`text-2xl font-bold leading-tight ${tone}`}>{value}</div>
-          )}
-        </div>
-      </div>
-      {loading ? <div className="skeleton h-3 w-24" /> : <p className="text-xs text-base-content/60 truncate">{sub}</p>}
-    </div>
-  );
-  const classes = "card bg-base-100 border border-base-300";
-  return href ? (
-    <Link href={href} className={`${classes} hover:border-primary/40 hover:shadow-sm transition`}>
-      {body}
-    </Link>
-  ) : (
-    <div className={classes}>{body}</div>
-  );
+function StatCard({ tone = "", ...props }) {
+  return <StatTile tone={tone === "text-base-content" ? "" : tone} {...props} />;
 }
 
 function SystemBanner() {
@@ -199,12 +251,12 @@ function SystemBanner() {
   return (
     <div className={`alert ${blocked ? "alert-error" : "alert-warning"}`} role="status">
       <AlertTriangle className="h-5 w-5" />
-      <div>
+      <div className="flex-1">
         <p className="font-medium">{blocked ? "The hiring pipeline can't run right now" : "Part of the hiring pipeline is off"}</p>
-        <p className="text-sm">{status.summary}</p>
+        <p className="text-sm text-base-content/65">{status.summary}</p>
       </div>
-      <Link href="/dashboard/recruiter/setup" className="btn btn-sm btn-ghost gap-1">
-        Open setup guide <ArrowRight className="h-4 w-4" />
+      <Link href="/dashboard/recruiter/setup" className="btn btn-sm btn-outline gap-1">
+        Open Setup guide <ArrowRight className="h-4 w-4" />
       </Link>
     </div>
   );
@@ -217,7 +269,7 @@ function HiringSection({ data, loading }) {
   return (
     <div className="space-y-4">
       <SectionTitle>Hiring</SectionTitle>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
         <StatCard
           icon={Briefcase}
           label="Open jobs"
@@ -406,7 +458,7 @@ function SalesSection({ data, loading }) {
   return (
     <div className="space-y-4">
       <SectionTitle>Sales</SectionTitle>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
         <StatCard
           icon={Target}
           label="Campaigns"
@@ -533,7 +585,7 @@ function ShortcutsCard({ showRecruiter, showSales }) {
   const links = [
     showRecruiter && { href: JOBS_PATH, label: "Hiring jobs", hint: "Each job runs its own pipeline; start its agent from the job", icon: Bot },
     showSales && { href: "/dashboard/sales/approvals", label: "Sales approvals", hint: "What the sales agent wants to send, from every campaign", icon: Bot },
-    { href: "/dashboard/platforms", label: "Platforms", hint: "LinkedIn, Rozee.pk and Indeed accounts", icon: Plug },
+    { href: "/dashboard/platforms", label: "Connected accounts", hint: "LinkedIn, Rozee.pk and Indeed accounts", icon: Plug },
     { href: "/dashboard/analytics", label: "Analytics", hint: "Funnels, sources and outreach results", icon: BarChart3 },
     { href: "/dashboard/settings", label: "Settings", hint: "Profile, workspaces and notifications", icon: Settings },
   ].filter(Boolean);

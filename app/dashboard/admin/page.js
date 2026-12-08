@@ -4,15 +4,15 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import Sidebar from "@/components/layout/Sidebar";
-import { useSidebar } from "@/components/layout/SidebarContext";
-import TopBar from "@/components/layout/TopBar";
+import DashboardShell from "@/components/layout/DashboardShell";
+import { Briefcase, Megaphone, Shield } from "lucide-react";
+import StatTile from "@/components/ui/StatTile";
+import PageHeader from "@/components/ui/PageHeader";
 import HiringQueueCard from "./components/HiringQueueCard";
 
 export default function AdminPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
-  const { collapsed: sidebarCollapsed, setCollapsed: setSidebarCollapsed } = useSidebar();
   const [users, setUsers] = useState([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [error, setError] = useState("");
@@ -96,57 +96,29 @@ export default function AdminPage() {
 
   if (status === "loading") {
     return (
-      <div className="min-h-screen bg-base-100 flex items-center justify-center">
-        <div className="loading loading-spinner loading-lg text-primary"></div>
-      </div>
+      <DashboardShell title="Admin" activeSection="admin">
+        <div className="flex justify-center py-20">
+          <div className="loading loading-spinner loading-lg text-primary"></div>
+        </div>
+      </DashboardShell>
     );
   }
 
   if (!session || session.user?.role !== "admin") return null;
 
   return (
-    <div className="h-screen bg-base-100 flex overflow-hidden">
-      <Sidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(!sidebarCollapsed)} activeSection="admin" />
-      <div className={`flex-1 min-w-0 transition-all duration-300 ${sidebarCollapsed ? "ml-16" : "ml-16 md:ml-64"} flex flex-col h-full overflow-hidden`}>
-        <TopBar title="Admin" />
-        <main className="flex-1 p-6 overflow-auto space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-base-content">Admin panel</h1>
-              <p className="mt-1 text-base-content/70 text-sm">
-                Manage users and assign roles. Change your own role here when you want to test other experiences.
-              </p>
-            </div>
-          </div>
+    <DashboardShell title="Admin" activeSection="admin">
+        <div className="p-4 md:p-6 max-w-7xl space-y-6">
+          <PageHeader
+            icon={Shield}
+            title="Admin"
+            description="Manage users and their roles. Change your own role to try another person's view."
+          />
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="stat bg-base-200 rounded-xl shadow-sm border border-base-300">
-              <div className="stat-title text-xs uppercase tracking-wide text-base-content/60">
-                Admins
-              </div>
-              <div className="stat-value text-2xl">{roleCounts.admin}</div>
-              <div className="stat-desc text-xs text-base-content/60">
-                Full system access
-              </div>
-            </div>
-            <div className="stat bg-base-200 rounded-xl shadow-sm border border-base-300">
-              <div className="stat-title text-xs uppercase tracking-wide text-base-content/60">
-                Sales operators
-              </div>
-              <div className="stat-value text-2xl">{roleCounts.sales_operator}</div>
-              <div className="stat-desc text-xs text-base-content/60">
-                Campaigns & workflows
-              </div>
-            </div>
-            <div className="stat bg-base-200 rounded-xl shadow-sm border border-base-300">
-              <div className="stat-title text-xs uppercase tracking-wide text-base-content/60">
-                Recruiters
-              </div>
-              <div className="stat-value text-2xl">{roleCounts.recruiter}</div>
-              <div className="stat-desc text-xs text-base-content/60">
-                Hiring pipelines
-              </div>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <StatTile icon={Shield} label="Admins" value={roleCounts.admin} sub="Full system access" />
+            <StatTile icon={Megaphone} label="Sales operators" value={roleCounts.sales_operator} sub="Campaigns and outreach" />
+            <StatTile icon={Briefcase} label="Recruiters" value={roleCounts.recruiter} sub="Hiring pipelines" />
           </div>
 
           {error && (
@@ -155,7 +127,7 @@ export default function AdminPage() {
             </div>
           )}
 
-          <section className="bg-base-200 rounded-xl shadow-sm border border-base-300">
+          <section className="bg-base-100 rounded-xl shadow-sm border border-base-300">
             <div className="px-4 py-3 border-b border-base-300 flex items-center justify-between">
               <div>
                 <h2 className="font-semibold text-base-content">Users & roles</h2>
@@ -235,8 +207,7 @@ export default function AdminPage() {
           </section>
 
           <HiringQueueCard />
-        </main>
-      </div>
-    </div>
+        </div>
+    </DashboardShell>
   );
 }

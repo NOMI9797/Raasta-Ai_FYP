@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LogoMark } from "@/components/brand/Logo";
 import { useState } from "react";
 import config from "@/config";
 
@@ -23,15 +24,15 @@ export default function ForgotPassword() {
 
   if (isSubmitted) {
     return (
-      <div className="min-h-screen bg-base-100 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gradient-to-b from-primary/[0.06] via-base-100 to-base-100 flex items-center justify-center p-4">
         <div className="w-full max-w-md">
           {/* Logo/Brand Section */}
           <div className="text-center mb-8">
-            <h1 className="text-4xl font-bold text-primary mb-2">Raasta-AI</h1>
+            <Link href="/" aria-label="Raasta-AI home" className="inline-flex mb-4"><LogoMark size={44} /></Link>
           </div>
 
           {/* Success Card */}
-          <div className="card bg-base-100 shadow-xl border border-base-300">
+          <div className="card bg-base-100 shadow-sm border border-base-300">
             <div className="card-body p-8 text-center">
               <div className="w-16 h-16 bg-success/10 rounded-full flex items-center justify-center mx-auto mb-4">
                 <svg className="w-8 h-8 text-success" fill="currentColor" viewBox="0 0 20 20">
@@ -63,16 +64,16 @@ export default function ForgotPassword() {
   }
 
   return (
-    <div className="min-h-screen bg-base-100 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-b from-primary/[0.06] via-base-100 to-base-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         {/* Logo/Brand Section */}
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-primary mb-2">Raasta-AI</h1>
+          <Link href="/" aria-label="Raasta-AI home" className="inline-flex mb-4"><LogoMark size={44} /></Link>
           <p className="text-neutral/70">Reset your password</p>
         </div>
 
         {/* Forgot Password Card */}
-        <div className="card bg-base-100 shadow-xl border border-base-300">
+        <div className="card bg-base-100 shadow-sm border border-base-300">
           <div className="card-body p-8">
             <h2 className="card-title text-2xl font-bold text-neutral mb-2 justify-center">
               Forgot Password?

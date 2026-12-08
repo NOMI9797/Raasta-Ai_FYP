@@ -215,7 +215,7 @@ export default function ConversationsInbox({ campaignId: fixedCampaignId = null 
       {!data ? (
         <div className="flex justify-center py-16"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>
       ) : !all.length ? (
-        <div className="rounded-xl border border-dashed border-base-300 p-12 text-center">
+        <div className="rounded-xl border border-dashed border-base-300 bg-base-100 p-12 text-center">
           <Inbox className="mx-auto h-9 w-9 opacity-40" />
           <p className="mt-3 font-semibold">No conversations yet</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-base-content/60">Once a company has been emailed, its thread shows up here. Their replies arrive within a couple of minutes, and the agent answers them from your knowledge base.</p>

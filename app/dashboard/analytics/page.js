@@ -4,10 +4,9 @@ import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { RefreshCw, Filter, Briefcase, Target } from "lucide-react";
-import Sidebar from "@/components/layout/Sidebar";
-import { useSidebar } from "@/components/layout/SidebarContext";
-import TopBar from "@/components/layout/TopBar";
+import { RefreshCw, Filter, Briefcase, Target, BarChart3 } from "lucide-react";
+import DashboardShell from "@/components/layout/DashboardShell";
+import PageHeader from "@/components/ui/PageHeader";
 import StatsDashboard from "@/app/dashboard/statistics/components/StatsDashboard";
 import { useGlobalStats, useCampaignStats } from "@/app/dashboard/campaigns/hooks/useStats";
 import { statsKeys } from "@/app/dashboard/campaigns/hooks/queryKeys";
@@ -68,7 +67,6 @@ export default function AnalyticsPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { collapsed: sidebarCollapsed, setCollapsed: setSidebarCollapsed } = useSidebar();
 
   const isAdmin = session?.user?.role === "admin";
   const modes = Array.isArray(session?.user?.modes) ? session.user.modes : [];
@@ -91,61 +89,50 @@ export default function AnalyticsPage() {
 
   if (status === "loading") {
     return (
-      <div className="min-h-screen bg-base-100 flex items-center justify-center">
-        <div className="loading loading-spinner loading-lg text-primary" />
-      </div>
+      <DashboardShell title="Analytics" activeSection="analytics">
+        <div className="flex justify-center py-20">
+          <div className="loading loading-spinner loading-lg text-primary" />
+        </div>
+      </DashboardShell>
     );
   }
   if (!session) return null;
 
   return (
-    <div className="h-screen bg-base-100 flex overflow-hidden">
-      <Sidebar
-        collapsed={sidebarCollapsed}
-        onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
-        activeSection="analytics"
-      />
-      <div className={`flex-1 min-w-0 transition-all duration-300 ${sidebarCollapsed ? "ml-16" : "ml-16 md:ml-64"} flex flex-col h-full overflow-hidden`}>
-        <div className="flex-shrink-0">
-          <TopBar title="Analytics" />
-        </div>
-        <div className="flex-1 overflow-auto p-6 space-y-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-2xl font-bold text-base-content">Analytics</h1>
-              <p className="text-sm text-base-content/60 mt-1">
-                {tab === "sales"
-                  ? "LinkedIn invite performance across your campaigns."
-                  : "Applicants, screening and hiring outcomes across your jobs."}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              {tabs.length > 1 && (
-                <div className="tabs tabs-boxed" role="tablist">
-                  {tabs.map(({ id, label, icon: Icon }) => (
-                    <button
-                      key={id}
-                      role="tab"
-                      aria-selected={tab === id}
-                      className={`tab gap-2 ${tab === id ? "tab-active" : ""}`}
-                      onClick={() => setActiveTab(id)}
-                    >
-                      <Icon className="h-4 w-4" /> {label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <button onClick={refresh} className="btn btn-outline btn-sm gap-2">
-                <RefreshCw className="h-4 w-4" />
-                Refresh
-              </button>
-            </div>
-          </div>
+    <DashboardShell title="Analytics" activeSection="analytics">
+        <div className="p-4 md:p-6 max-w-7xl space-y-6">
+          <PageHeader
+            icon={BarChart3}
+            title="Analytics"
+            description={tab === "sales" ? "LinkedIn invite performance across your campaigns." : "Applicants, screening and hiring outcomes across your jobs."}
+            actions={
+              <div className="flex flex-wrap items-center gap-3">
+                {tabs.length > 1 && (
+                  <div className="tabs tabs-boxed" role="tablist">
+                    {tabs.map(({ id, label, icon: Icon }) => (
+                      <button
+                        key={id}
+                        role="tab"
+                        aria-selected={tab === id}
+                        className={`tab gap-2 ${tab === id ? "tab-active" : ""}`}
+                        onClick={() => setActiveTab(id)}
+                      >
+                        <Icon className="h-4 w-4" /> {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <button onClick={refresh} className="btn btn-outline btn-sm gap-2">
+                  <RefreshCw className="h-4 w-4" />
+                  Refresh
+                </button>
+              </div>
+            }
+          />
 
           {tab === "hiring" && <HiringAnalytics />}
           {tab === "sales" && <SalesAnalytics />}
         </div>
-      </div>
-    </div>
+    </DashboardShell>
   );
 }

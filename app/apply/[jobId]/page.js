@@ -2,10 +2,28 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Send, CheckCircle, Loader2, Briefcase, MapPin, AlertCircle } from "lucide-react";
+import { Send, CheckCircle, Loader2, Briefcase, MapPin, AlertCircle, ShieldCheck } from "lucide-react";
+import Logo from "@/components/brand/Logo";
 
 // Mirrors MAX_RESUME_BYTES in libs/hiring/resume-text.js (that module is server-only)
 const MAX_RESUME_BYTES = 5 * 1024 * 1024;
+
+const words = (v) => String(v || "").replace(/_/g, "-").replace(/^./, (c) => c.toUpperCase());
+
+// A light frame for the candidate pages: the brand on top, the content centred below
+function ApplyFrame({ children }) {
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-primary/[0.06] via-base-100 to-base-100">
+      <header className="border-b border-base-300/70 bg-base-100/80 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
+          <Logo size={28} />
+          <span className="text-xs text-base-content/60">Careers</span>
+        </div>
+      </header>
+      {children}
+    </div>
+  );
+}
 
 export default function ApplyPage({ params }) {
   const { jobId } = params;
@@ -78,66 +96,69 @@ export default function ApplyPage({ params }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-base-100">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
+      <ApplyFrame>
+        <div className="flex justify-center py-32">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </ApplyFrame>
     );
   }
 
   if (!job) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-base-100">
-        <div className="text-center space-y-3">
+      <ApplyFrame>
+        <div className="mx-auto max-w-md px-4 py-24 text-center space-y-3">
           <AlertCircle className="h-12 w-12 text-error mx-auto" />
-          <h2 className="text-xl font-semibold">Job not found</h2>
+          <h1 className="text-xl font-semibold">Job not found</h1>
           <p className="text-base-content/60">{error || "This position may have been removed."}</p>
         </div>
-      </div>
+      </ApplyFrame>
     );
   }
 
   if (submitted) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-base-100 p-4">
-        <div className="max-w-md w-full text-center space-y-4">
+      <ApplyFrame>
+        <div className="mx-auto max-w-md px-4 py-24 text-center space-y-4" role="status">
           <div className="bg-success/10 rounded-full w-20 h-20 flex items-center justify-center mx-auto">
             <CheckCircle className="h-10 w-10 text-success" />
           </div>
-          <h2 className="text-2xl font-bold">Application Submitted!</h2>
-          <p className="text-base-content/60">
-            Thank you for applying to <strong>{job.title}</strong>. The recruiter will review your
-            application and get back to you.
+          <h1 className="text-2xl font-bold">Application sent</h1>
+          <p className="text-base-content/65">
+            Thank you for applying to <strong>{job.title}</strong>. We will email you about the next step, which may be a short
+            interview with the Raasta AI Interviewer.
           </p>
         </div>
-      </div>
+      </ApplyFrame>
     );
   }
 
   return (
-    <div className="min-h-screen bg-base-100 py-10 px-4">
-      <div className="max-w-lg mx-auto space-y-6">
-        {/* Job header */}
-        <div className="bg-base-200 rounded-xl p-5 space-y-2 border border-base-300">
-          <h1 className="text-2xl font-bold">{job.title}</h1>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-base-content/60">
+    <ApplyFrame>
+      <div className="mx-auto grid max-w-5xl gap-8 px-4 py-10 lg:grid-cols-[minmax(0,1fr)_26rem]">
+        {/* The job */}
+        <section className="space-y-4 lg:pt-2">
+          <p className="text-sm font-medium text-primary">Open position</p>
+          <h1 className="text-3xl font-bold tracking-tight">{job.title}</h1>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
             {job.location && (
-              <span className="flex items-center gap-1">
-                <MapPin className="h-4 w-4" /> {job.location}
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-base-300 bg-base-100 px-3 py-1 text-base-content/75">
+                <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> {job.location}
               </span>
             )}
             {job.employmentType && (
-              <span className="flex items-center gap-1">
-                <Briefcase className="h-4 w-4" /> {job.employmentType}
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-base-300 bg-base-100 px-3 py-1 text-base-content/75">
+                <Briefcase className="h-3.5 w-3.5" aria-hidden="true" /> {words(job.employmentType)}
               </span>
             )}
           </div>
           {job.formalDescription && (
-            <p className="text-sm mt-2 whitespace-pre-wrap">{job.formalDescription}</p>
+            <div className="whitespace-pre-wrap text-[15px] leading-relaxed text-base-content/80">{job.formalDescription}</div>
           )}
-        </div>
+        </section>
 
         {/* Apply form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="h-fit space-y-4 rounded-2xl border border-base-300 bg-base-100 p-6 shadow-sm lg:sticky lg:top-6">
           <h2 className="text-lg font-semibold">Apply for this position</h2>
 
           {error && (
@@ -155,7 +176,7 @@ export default function ApplyPage({ params }) {
               id="apply-name"
               type="text"
               autoComplete="name"
-              className="input input-bordered input-sm w-full"
+              className="input input-bordered w-full"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               required
@@ -170,7 +191,7 @@ export default function ApplyPage({ params }) {
               id="apply-email"
               type="email"
               autoComplete="email"
-              className="input input-bordered input-sm w-full"
+              className="input input-bordered w-full"
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
               required
@@ -186,7 +207,7 @@ export default function ApplyPage({ params }) {
               type="text"
               inputMode="url"
               autoComplete="url"
-              className="input input-bordered input-sm w-full"
+              className="input input-bordered w-full"
               placeholder="linkedin.com/in/your-name"
               value={form.linkedinUrl}
               onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })}
@@ -200,7 +221,7 @@ export default function ApplyPage({ params }) {
             <input
               id="apply-resume"
               type="file"
-              className="file-input file-input-bordered file-input-sm w-full"
+              className="file-input file-input-bordered w-full"
               accept=".pdf,.docx,.txt"
               aria-describedby="apply-resume-hint"
               onChange={(e) => {
@@ -210,7 +231,7 @@ export default function ApplyPage({ params }) {
               }}
             />
             <label className="label">
-              <span id="apply-resume-hint" className="label-text-alt text-base-content/50">
+              <span id="apply-resume-hint" className="label-text-alt text-base-content/60">
                 PDF, DOCX or TXT, up to 5 MB
               </span>
             </label>
@@ -222,7 +243,7 @@ export default function ApplyPage({ params }) {
             </label>
             <textarea
               id="apply-cover-note"
-              className="textarea textarea-bordered textarea-sm w-full"
+              className="textarea textarea-bordered w-full"
               rows={4}
               placeholder="Why are you a great fit for this role?"
               value={form.coverNote}
@@ -230,18 +251,21 @@ export default function ApplyPage({ params }) {
             />
           </div>
 
-          <p className="text-xs text-base-content/60">
+          <p className="flex gap-2 text-xs text-base-content/60">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            <span>
             Your application is reviewed with AI-assisted screening, and a recruiter makes the final
             decision. See our{" "}
             <Link href="/privacy-policy" className="link link-primary" target="_blank">
               Privacy Policy
             </Link>
             .
+            </span>
           </p>
 
           <button
             type="submit"
-            className="btn btn-primary btn-sm w-full gap-2"
+            className="btn btn-primary w-full gap-2"
             disabled={submitting}
           >
             {submitting ? (
@@ -250,12 +274,12 @@ export default function ApplyPage({ params }) {
               </>
             ) : (
               <>
-                <Send className="h-4 w-4" /> Submit Application
+                <Send className="h-4 w-4" /> Submit application
               </>
             )}
           </button>
         </form>
       </div>
-    </div>
+    </ApplyFrame>
   );
 }

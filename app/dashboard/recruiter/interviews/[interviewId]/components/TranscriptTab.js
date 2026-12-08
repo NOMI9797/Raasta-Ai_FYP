@@ -21,7 +21,7 @@ export default function TranscriptTab({ detail, onSeek }) {
 
   if (!turns.length) {
     return (
-      <div className="bg-base-200 border border-dashed border-base-300 rounded-xl p-8 text-center">
+      <div className="bg-base-100 border border-dashed border-base-300 rounded-xl p-8 text-center">
         <p className="font-semibold">No transcript yet</p>
         <p className="text-sm text-base-content/60 mt-1">The conversation appears here once the interview starts.</p>
       </div>

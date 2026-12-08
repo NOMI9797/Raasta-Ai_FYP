@@ -21,7 +21,8 @@ export default async function LayoutPrivate({ children }) {
     redirect("/onboarding");
   }
 
-  const initialCollapsed = cookies().get(SIDEBAR_COOKIE)?.value !== "expanded";
+  // Expanded by default, so new users see every section by name; collapsing is remembered.
+  const initialCollapsed = cookies().get(SIDEBAR_COOKIE)?.value === "collapsed";
 
   return <SidebarProvider initialCollapsed={initialCollapsed}>{children}</SidebarProvider>;
 }

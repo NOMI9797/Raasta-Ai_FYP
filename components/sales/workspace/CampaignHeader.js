@@ -1,16 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { ArrowRight, Building2, CheckCircle2, ChevronRight, Clock, Edit, User, Zap } from "lucide-react";
 import { PLATFORM_META, PLATFORM_ORDER } from "@/libs/platforms/meta";
-import { CAMPAIGNS_PATH, CAMPAIGN_TABS, PLATFORM_KIND } from "@/libs/sales/stages";
+import { CAMPAIGN_TABS, PLATFORM_KIND } from "@/libs/sales/stages";
 import { AgentSwitch } from "./CampaignAgent";
+import { usePageCrumb } from "@/components/layout/PageCrumbs";
 
 const STATUS = {
-  draft: { label: "Draft", dot: "bg-slate-400" },
-  active: { label: "Active", dot: "bg-emerald-500" },
-  paused: { label: "Paused", dot: "bg-amber-400" },
-  completed: { label: "Completed", dot: "bg-sky-500" },
+  draft: { label: "Draft", dot: "bg-base-content/40" },
+  active: { label: "Active", dot: "bg-success" },
+  paused: { label: "Paused", dot: "bg-warning" },
+  completed: { label: "Completed", dot: "bg-info" },
 };
 
 export function campaignPlatforms(campaign) {
@@ -79,7 +79,7 @@ export function NextStep({ next, activeTab, onSelect, tabs = CAMPAIGN_TABS }) {
 /** Numbered tabs: Overview, the steps 1–7 in order, then Activity. Badges count work waiting in a tab. */
 export function WorkspaceTabs({ activeTab, badges = {}, onSelect, tabs = CAMPAIGN_TABS, label = "Campaign steps" }) {
   return (
-    <nav className="-mx-1 overflow-x-auto border-b border-base-300" aria-label={label}>
+    <nav className="-mx-1 overflow-x-auto overflow-y-hidden border-b border-base-300" aria-label={label}>
       <div role="tablist" className="flex min-w-max px-1">
         {tabs.map((t) => {
           const active = t.key === activeTab;
@@ -134,14 +134,9 @@ export function PlatformTabs({ platforms, value, onChange, counts = {} }) {
 export default function CampaignHeader({ summary, activeTab, onSelect, onEdit, onAgentChanged, onLaunchAgent, onReview }) {
   const { campaign } = summary;
   const status = STATUS[campaign.status] || STATUS.draft;
+  usePageCrumb(campaign.name); // the top bar reads "Sales › Campaigns › <name>"
   return (
     <div className="space-y-4">
-      <nav className="flex items-center gap-1 text-xs text-base-content/55" aria-label="Breadcrumb">
-        <Link href={CAMPAIGNS_PATH} className="hover:text-primary">Campaigns</Link>
-        <ChevronRight className="h-3 w-3" />
-        <span className="truncate text-base-content/80">{campaign.name}</span>
-      </nav>
-
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 max-w-2xl">
           <div className="flex flex-wrap items-center gap-2">

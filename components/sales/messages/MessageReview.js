@@ -254,7 +254,7 @@ function Editor({ item, isCompany, campaignId, busy, onGenerate, onSave }) {
                 </button>
               ) : (
                 <button
-                  className="btn btn-success btn-sm gap-1"
+                  className="btn btn-primary btn-sm gap-1"
                   disabled={busy || tooLong || !draft.content.trim() || (isCompany && !draft.recipient.trim())}
                   onClick={() => onSave(message, dirty ? draft : {}, "approved")}
                 >
@@ -399,7 +399,7 @@ export default function MessageReview({ campaignId, platform }) {
     );
   }
   if (!items.length) {
-    return <p className="text-sm text-base-content/60 rounded-lg border border-dashed border-base-300 p-6 text-center">No leads from this platform yet. Add some in step 2.</p>;
+    return <p className="text-sm text-base-content/60 rounded-lg border border-dashed border-base-300 bg-base-100 p-6 text-center">No leads from this platform yet. Add some in step 2.</p>;
   }
 
   const visible = items.filter((it) => (filter === "all" || stateOf(it) === filter) && (!isCompany || sectionOf(it) === section));
@@ -439,8 +439,8 @@ export default function MessageReview({ campaignId, platform }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1">
           {FILTERS.map((f) => (
-            <button key={f.value} className={`btn btn-xs !normal-case ${filter === f.value ? "btn-primary" : "btn-ghost bg-base-200"}`} onClick={() => setFilter(f.value)}>
-              {f.label} <span className="opacity-70">{counts[f.value]}</span>
+            <button key={f.value} aria-pressed={filter === f.value} className={`filter-chip ${filter === f.value ? "filter-chip-active" : ""}`} onClick={() => setFilter(f.value)}>
+              {f.label} <span className="tabular-nums opacity-70">{counts[f.value]}</span>
             </button>
           ))}
         </div>
@@ -448,7 +448,7 @@ export default function MessageReview({ campaignId, platform }) {
           <button className="btn btn-sm btn-outline gap-1" disabled={Boolean(batch) || !missingReady} onClick={writeMissing}>
             <Sparkles className="h-4 w-4" /> Write {missingReady || ""} missing
           </button>
-          <button className="btn btn-sm btn-success gap-1" disabled={Boolean(batch) || !counts.draft} onClick={approveDrafts}>
+          <button className="btn btn-sm btn-primary gap-1" disabled={Boolean(batch) || !counts.draft} onClick={approveDrafts}>
             <Check className="h-4 w-4" /> Approve all drafts
           </button>
         </div>

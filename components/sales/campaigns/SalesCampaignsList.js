@@ -8,6 +8,7 @@ import {
   ArrowRight, BarChart3, Bot, CalendarCheck, Edit, Loader2, MailCheck, MessagesSquare, MoreHorizontal, Plus, Search, Target, Trash2, Users,
 } from "lucide-react";
 import { useDialog } from "@/components/ui/DialogProvider";
+import StatTile from "@/components/ui/StatTile";
 import CreateCampaignModal from "@/app/dashboard/campaigns/components/CreateCampaignModal";
 import EditCampaignModal from "@/app/dashboard/campaigns/components/EditCampaignModal";
 import { useCampaigns } from "@/app/dashboard/campaigns/hooks/useCampaigns";
@@ -15,23 +16,14 @@ import { PLATFORM_META } from "@/libs/platforms/meta";
 import { campaignHref } from "@/libs/sales/stages";
 
 const STATUS = {
-  draft: { label: "Draft", dot: "bg-slate-400", text: "text-base-content/60" },
-  active: { label: "Active", dot: "bg-emerald-500", text: "text-emerald-600" },
-  paused: { label: "Paused", dot: "bg-amber-400", text: "text-amber-600" },
-  completed: { label: "Completed", dot: "bg-sky-500", text: "text-sky-600" },
+  draft: { label: "Draft", dot: "bg-base-content/40", text: "text-base-content/60" },
+  active: { label: "Active", dot: "bg-success", text: "text-success" },
+  paused: { label: "Paused", dot: "bg-warning", text: "text-warning" },
+  completed: { label: "Completed", dot: "bg-info", text: "text-info" },
 };
 const FILTERS = ["all", "active", "draft", "paused", "completed"];
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
-function Stat({ icon: Icon, label, value, sub, tone = "" }) {
-  return (
-    <div className="rounded-xl border border-base-300 bg-base-100 px-4 py-3 shadow-sm">
-      <p className="flex items-center gap-1.5 text-xs font-medium text-base-content/55"><Icon className="h-3.5 w-3.5" /> {label}</p>
-      <p className={`mt-1 text-2xl font-semibold tabular-nums ${tone}`}>{value}</p>
-      {sub && <p className="text-[11px] text-base-content/50">{sub}</p>}
-    </div>
-  );
-}
 
 function PlatformChips({ sources, byPlatform }) {
   const list = [...new Set([...(sources || []), ...Object.keys(byPlatform || {})])];
@@ -99,8 +91,8 @@ function CampaignCard({ campaign, numbers, onOpen, onEdit, onDelete, deleting })
           {[
             ["Leads", n.leads, ""],
             ["Contacted", n.contacted, ""],
-            ["Replied", n.replied, n.replied ? "text-sky-600" : ""],
-            ["Meetings", n.meetings, n.meetings ? "text-emerald-600" : ""],
+            ["Replied", n.replied, n.replied ? "text-info" : ""],
+            ["Meetings", n.meetings, n.meetings ? "text-success" : ""],
           ].map(([label, value, tone]) => (
             <div key={label} className="px-1">
               <dt className="text-[10px] font-medium uppercase tracking-wide text-base-content/50">{label}</dt>
@@ -188,11 +180,11 @@ export default function SalesCampaignsList() {
     <div className="space-y-5">
       {campaigns.length > 0 && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-          <Stat icon={Target} label="Campaigns" value={campaigns.length} sub={`${counts.active} active${totals.agents ? ` · ${totals.agents} with an agent` : ""}`} />
-          <Stat icon={Users} label="Leads" value={totals.leads} />
-          <Stat icon={MailCheck} label="Contacted" value={totals.contacted} sub={totals.leads ? `${pct(totals.contacted, totals.leads)}% of leads` : null} />
-          <Stat icon={MessagesSquare} label="Replied" value={totals.replied} sub={totals.contacted ? `${pct(totals.replied, totals.contacted)}% reply rate` : null} tone={totals.replied ? "text-sky-600" : ""} />
-          <Stat icon={CalendarCheck} label="Meetings" value={totals.meetings} tone={totals.meetings ? "text-emerald-600" : ""} />
+          <StatTile icon={Target} label="Campaigns" value={campaigns.length} sub={`${counts.active} active${totals.agents ? ` · ${totals.agents} with an agent` : ""}`} />
+          <StatTile icon={Users} label="Leads" value={totals.leads} />
+          <StatTile icon={MailCheck} label="Contacted" value={totals.contacted} sub={totals.leads ? `${pct(totals.contacted, totals.leads)}% of leads` : null} />
+          <StatTile icon={MessagesSquare} label="Replied" value={totals.replied} sub={totals.contacted ? `${pct(totals.replied, totals.contacted)}% reply rate` : null} tone={totals.replied ? "text-info" : ""} />
+          <StatTile icon={CalendarCheck} label="Meetings" value={totals.meetings} tone={totals.meetings ? "text-success" : ""} />
         </div>
       )}
 
@@ -230,7 +222,7 @@ export default function SalesCampaignsList() {
           </div>
 
           {shown.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-base-300 p-8 text-center text-sm text-base-content/55">No campaign matches.</p>
+            <p className="rounded-xl border border-dashed border-base-300 bg-base-100 p-8 text-center text-sm text-base-content/55">No campaign matches.</p>
           ) : (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {shown.map((c) => (

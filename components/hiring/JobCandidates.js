@@ -36,6 +36,7 @@ import InterviewInviteSection from "@/app/dashboard/recruiter/components/Intervi
 import ScoreBadge from "@/app/dashboard/recruiter/components/ScoreBadge";
 import CandidateActions from "@/app/dashboard/recruiter/components/CandidateActions";
 import { formatAgo, formatUntil } from "@/app/dashboard/recruiter/components/format";
+import { sourceLabel } from "./sourceLabel";
 
 // Statuses where the row offers a "Screen" action (docs/ai-hiring/12-recruiter-ui.md §3)
 const SCREENABLE = [CANDIDATE_STATUS.NEW, CANDIDATE_STATUS.SCREENED, CANDIDATE_STATUS.REVIEWED];
@@ -296,17 +297,17 @@ export default function JobCandidates({ jobId, stages = null, actions = [], refr
           </button>
         )}
         {stageList.length > 1 && (
-          <div className="tabs tabs-boxed w-fit max-w-full overflow-x-auto flex-nowrap" role="tablist">
+          <div className="flex flex-wrap gap-1" role="tablist" aria-label="Filter by stage">
             {["all", ...stageList].map((f) => (
               <button
                 key={f}
                 role="tab"
                 aria-selected={filter === f}
-                className={`tab tab-sm whitespace-nowrap ${filter === f ? "tab-active" : ""}`}
+                className={`filter-chip whitespace-nowrap ${filter === f ? "filter-chip-active" : ""}`}
                 onClick={() => setFilter(f)}
               >
                 {f === "all" ? "All" : stageLabel(f)}
-                {` (${f === "all" ? inStages.length : stageCount(f)})`}
+                <span className="tabular-nums opacity-70">{f === "all" ? inStages.length : stageCount(f)}</span>
               </button>
             ))}
           </div>
@@ -353,7 +354,7 @@ export default function JobCandidates({ jobId, stages = null, actions = [], refr
               return (
                 <div
                   key={c.id}
-                  className="bg-base-200 rounded-xl border border-base-300 overflow-hidden"
+                  className="bg-base-100 rounded-xl border border-base-300 shadow-sm overflow-hidden"
                 >
                   <div
                     className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4 cursor-pointer hover:bg-base-300/40 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
@@ -399,10 +400,10 @@ export default function JobCandidates({ jobId, stages = null, actions = [], refr
 
                     {c.source && c.source !== 'linkedin' && (
                       <span
-                        className="badge badge-xs badge-outline"
-                        title={`Source: ${c.source}`}
+                        className="text-[11px] text-base-content/60"
+                        title="Where the application came from"
                       >
-                        {c.source === 'rozee' ? 'Rozee' : c.source}
+                        {sourceLabel(c.source)}
                       </span>
                     )}
 
