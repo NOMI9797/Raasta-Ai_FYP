@@ -6,6 +6,7 @@ import { db } from "../db";
 import { candidates, interviewResponses, interviewTurns, interviews, jobs } from "../schema";
 import { INTERVIEW_STATUS } from "./statuses";
 import { getSignedUrl, listKeys, deleteObject } from "./storage";
+import { recordingDeletesOn, retentionDays } from "./recording-retention";
 
 export const DEFAULT_PAGE_SIZE = 25;
 export const MAX_PAGE_SIZE = 100;
@@ -55,13 +56,13 @@ export async function listInterviews(user, rawFilters = {}, { database = db } = 
   if (filters.to) conditions.push(lt(interviews.invitedAt, filters.to));
   const where = and(...conditions.filter(Boolean));
 
-  const [{ total }] = await database
+  // The count and the page together: one round trip to the database instead of two
+  const [[{ total }], rows] = await Promise.all([database
     .select({ total: sql`count(*)::int` })
     .from(interviews)
     .innerJoin(jobs, eq(jobs.id, interviews.jobId))
-    .where(where);
-
-  const rows = await database
+    .where(where),
+  database
     .select({
       id: interviews.id,
       status: interviews.status,
@@ -90,7 +91,7 @@ export async function listInterviews(user, rawFilters = {}, { database = db } = 
     .where(where)
     .orderBy(desc(interviews.invitedAt))
     .limit(filters.pageSize)
-    .offset((filters.page - 1) * filters.pageSize);
+    .offset((filters.page - 1) * filters.pageSize)]);
 
   return { interviews: rows, total, page: filters.page, pageSize: filters.pageSize };
 }
@@ -163,6 +164,7 @@ export async function getInterviewDetail(interviewId, user, { database = db, sig
     .orderBy(asc(interviewTurns.seq));
 
   const deleted = interview.recordingStatus === RECORDING_DELETED;
+  const keepDays = retentionDays();
   const parts = deleted ? { audio: 0, video: 0 } : await countRecordingParts(interviewId, list);
   const [audioUrl, videoUrl] = deleted
     ? [null, null]
@@ -186,6 +188,9 @@ export async function getInterviewDetail(interviewId, user, { database = db, sig
       parts,
       // Why the parts could not be joined (written by the worker); the analysis problems stay in errorMessage
       problem: interview.errorMessage?.startsWith("recording_failed") ? interview.errorMessage.replace(/^recording_failed:\s*/, "") : null,
+      // Automatic deletion (recording-retention.js): days kept (0 = forever) and the date for this one
+      retentionDays: keepDays,
+      deletesOn: deleted ? null : recordingDeletesOn(interview, keepDays)?.toISOString() || null,
     },
   };
 }

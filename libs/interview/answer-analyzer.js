@@ -1,7 +1,10 @@
-// Decides whether an answer deserves a follow-up (docs/ai-hiring/04-source-port-map.md, "Answer analyzer").
-// Ported from the earlier interview engine: seven conditions, primary reason = first in order.
-// The three LLM checks (new topic, contradiction, deep experience) are merged into one JSON call;
-// when it fails, the original fallbacks apply (keyword heuristics; contradiction = false).
+// Judges an answer for the follow-up policy (libs/interview/follow-up-policy.js; docs/ai-hiring/09, "Follow-up policy").
+// One JSON call judges the answer against the PLANNED question and the job's requirements: relevance
+// (on topic / partial / off topic), steering, and the specific gaps still worth probing. When the call
+// fails, the gaps come from heuristics (too short, expected keywords missing, no concrete example) and
+// relevance is left unknown: only the model may call an answer off topic.
+// The seven older conditions (reasons, shouldFollowUp) are still computed for the demo script and logs;
+// the policy no longer follows the three that chased tangents (new topic, deep experience, natural cues).
 // Relative imports only — runs in the interview engine.
 import { chatJSON, getFastModel } from "../ai/llm";
 import { ANALYZER_SYSTEM, buildAnalyzerUser } from "../ai/prompts/interview";
@@ -85,20 +88,66 @@ export function checkMultiStepRequired(question) {
   return MULTI_STEP.some((pattern) => pattern.test(question?.question || ""));
 }
 
-async function llmChecks({ answer, question, candidateSkills }, llm) {
+const RELEVANCE = new Set(["on_topic", "partial", "off_topic"]);
+const GAP_TYPES = new Set(["missing_depth", "missing_example", "unverified_claim", "inaccuracy"]);
+const MAX_GAPS = 2;
+// A concrete situation from their own work: "at my last job", "we had", "I built", "for example"
+const EXAMPLE_CUES = /\b(?:when i|at my|in my (?:last|previous|current|first)|we had|i had to|i was (?:working|responsible|asked)|i (?:built|led|wrote|designed|migrated|fixed|set up|implemented|created|handled)|for example|for instance|one time|last year|recently)\b/i;
+
+function normaliseGaps(raw) {
+  if (!Array.isArray(raw)) return null;
+  const seen = new Set();
+  const gaps = [];
+  for (const item of raw) {
+    if (!item || !GAP_TYPES.has(item.type)) continue;
+    const skill = typeof item.skill === "string" && item.skill.trim() ? item.skill.trim().slice(0, 40) : null;
+    const key = `${item.type}:${(skill || "").toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    gaps.push({ type: item.type, about: typeof item.about === "string" ? item.about.trim().slice(0, 140) || null : null, skill });
+    if (gaps.length >= MAX_GAPS) break;
+  }
+  return gaps;
+}
+
+/** Gaps from heuristics alone (the model is unavailable), most important first. */
+export function heuristicGaps(answer, question, analysis) {
+  const gaps = [];
+  if (!analysis.isComplete || analysis.completenessScore < 60) gaps.push({ type: "missing_depth", about: null, skill: null });
+  if (!analysis.mentionsSkills) {
+    const lower = String(answer || "").toLowerCase();
+    const missing = (question?.expectedKeywords || []).find((k) => k && !lower.includes(String(k).toLowerCase()));
+    if (missing) gaps.push({ type: "missing_depth", about: null, skill: String(missing).slice(0, 40) });
+  }
+  if (analysis.requiresMultiStep && !EXAMPLE_CUES.test(answer || "")) gaps.push({ type: "missing_example", about: null, skill: null });
+  return gaps.slice(0, MAX_GAPS);
+}
+
+async function llmChecks({ answer, question, context }, llm) {
   try {
     const result = await llm({
       system: ANALYZER_SYSTEM,
-      user: buildAnalyzerUser({ question, answer, candidateSkills }),
+      user: buildAnalyzerUser({
+        question,
+        answer,
+        candidateSkills: context.candidateSkills,
+        roleSkills: context.roleSkills,
+        roleTitle: context.roleTitle,
+        currentPrompt: context.currentPrompt,
+        probed: context.probed,
+      }),
       model: getFastModel(),
-      temperature: 0.3,
-      maxTokens: 600,
+      temperature: 0.2,
+      maxTokens: 800,
       reasoningEffort: "low", // this runs between the answer and the next question: keep it quick
     });
     return {
       opensNewTopic: result?.opensNewTopic === true,
       hasContradictions: result?.hasContradictions === true,
       showsDeepExperience: result?.showsDeepExperience === true,
+      relevance: RELEVANCE.has(result?.relevance) ? result.relevance : null,
+      steering: result?.steering === true,
+      llmGaps: normaliseGaps(result?.gaps),
       llmUsed: true,
     };
   } catch {
@@ -106,17 +155,22 @@ async function llmChecks({ answer, question, candidateSkills }, llm) {
       opensNewTopic: fallbackNewTopic(answer, question),
       hasContradictions: false, // conservative, as in the original
       showsDeepExperience: fallbackDeepExperience(answer),
+      relevance: null,
+      steering: false,
+      llmGaps: null,
       llmUsed: false,
     };
   }
 }
 
 /**
- * Analyse an answer. Returns the per-condition flags plus { reasons, reasonForFollowUp, shouldFollowUp }.
- * context: { candidateSkills? }
+ * Analyse an answer against the planned question.
+ * context: { candidateSkills?, roleSkills?, roleTitle?, currentPrompt? (the follow-up being answered), probed? (gaps already probed) }
+ * Returns { relevance, steering, gaps, ...the older per-condition flags, reasons, reasonForFollowUp, shouldFollowUp }.
  */
 export async function analyzeAnswer(answer, question, context = {}, { llm = chatJSON } = {}) {
   const wordCount = countWords(answer);
+  const { llmGaps, ...checks } = await llmChecks({ answer, question, context }, llm);
   const analysis = {
     wordCount,
     isComplete: checkAnswerCompleteness(answer, wordCount, question),
@@ -124,7 +178,7 @@ export async function analyzeAnswer(answer, question, context = {}, { llm = chat
     mentionsSkills: checkSkillCoverage(answer, question),
     hasNaturalCues: checkNaturalCues(answer),
     requiresMultiStep: checkMultiStepRequired(question),
-    ...(await llmChecks({ answer, question, candidateSkills: context.candidateSkills }, llm)),
+    ...checks,
   };
 
   const flagged = [
@@ -141,5 +195,8 @@ export async function analyzeAnswer(answer, question, context = {}, { llm = chat
     .map(([condition]) => ({ condition, message: REASON_MESSAGES[condition](analysis) }));
   analysis.reasonForFollowUp = analysis.reasons[0] || null;
   analysis.shouldFollowUp = analysis.reasons.length > 0;
+  // What the policy probes: the model's gaps, or the heuristics' when it gave none we can read
+  analysis.gaps = llmGaps ?? heuristicGaps(answer, question, analysis);
+  analysis.gapSource = llmGaps ? "llm" : "heuristic";
   return analysis;
 }

@@ -10,18 +10,20 @@ import { ViewError, listInterviews } from "@/libs/hiring/interview-views";
 export const GET = withAuth(async (request, { user }) => {
   try {
     const params = new URL(request.url).searchParams;
-    const result = await listInterviews(user, {
-      jobId: params.get("jobId"),
-      status: params.get("status"),
-      from: params.get("from"),
-      to: params.get("to"),
-      page: params.get("page"),
-      pageSize: params.get("pageSize"),
-    });
-    // For the job filter
-    const ownJobs = await db.select({ id: jobs.id, title: jobs.title }).from(jobs)
-      .where(user.role === "admin" ? undefined : eq(jobs.userId, user.id))
-      .orderBy(jobs.title);
+    // The interviews and the job filter's list together (one round trip to the database)
+    const [result, ownJobs] = await Promise.all([
+      listInterviews(user, {
+        jobId: params.get("jobId"),
+        status: params.get("status"),
+        from: params.get("from"),
+        to: params.get("to"),
+        page: params.get("page"),
+        pageSize: params.get("pageSize"),
+      }),
+      db.select({ id: jobs.id, title: jobs.title }).from(jobs)
+        .where(user.role === "admin" ? undefined : eq(jobs.userId, user.id))
+        .orderBy(jobs.title),
+    ]);
     return NextResponse.json({ success: true, ...result, jobs: ownJobs });
   } catch (error) {
     if (error instanceof ViewError) return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });

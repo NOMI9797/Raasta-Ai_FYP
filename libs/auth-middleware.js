@@ -1,5 +1,6 @@
+/* global globalThis */
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/libs/next-auth";
+import { authOptions, forgetCachedClaims } from "@/libs/next-auth";
 import { db } from "@/libs/db";
 import { users } from "@/libs/schema";
 import { eq } from "drizzle-orm";
@@ -9,11 +10,13 @@ import { NextResponse } from "next/server";
 // cloud database) before the route's own work. Keep each user's row for a short time, keyed by the email
 // in their own verified session, so one person's row is never served to another (docs/ai-hiring/21 §8).
 const USER_CACHE_MS = 30 * 1000;
-const userCache = new Map(); // email -> { user, at }
+// On globalThis: Next dev builds each route as its own module instance, and a clear must reach them all
+const userCache = (globalThis.__raastaUserCache ??= new Map()); // email -> { user, at }
 
 /** Drop the cached user rows, after a route changes a user (role, modes, profile, password). */
 export function forgetCachedUsers() {
   userCache.clear();
+  forgetCachedClaims();
 }
 
 /**
@@ -108,9 +111,12 @@ export async function authenticateUser(request, options = {}) {
 
     // Update user info if session data is newer
     if (dbUser && createUser) {
+      // Only when the session brings a value that differs. A password sign-in has no picture: comparing
+      // its missing image with the stored null wrote the user's row on every API request (one more round
+      // trip to the database each time, docs/ai-hiring/21 §11)
       const needsUpdate =
-        dbUser.name !== session.user.name ||
-        dbUser.image !== session.user.image;
+        (Boolean(session.user.name) && dbUser.name !== session.user.name) ||
+        (Boolean(session.user.image) && dbUser.image !== session.user.image);
 
       if (needsUpdate) {
         try {

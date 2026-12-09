@@ -2,9 +2,18 @@
 
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { CalendarPlus, Loader2, Mail, MailWarning, RotateCcw, Send, Video, XCircle } from "lucide-react";
+import { CalendarPlus, Download, Loader2, Mail, MailWarning, RotateCcw, Send, Video, XCircle } from "lucide-react";
 import { CANDIDATE_STATUS, INTERVIEW_STATUS, INTERVIEW_STATUS_META } from "@/libs/hiring/statuses";
 import { formatAgo as ago, formatUntil as until } from "./format";
+
+// The API says emailed: false when no email service is set up and the invite was only saved as a file
+export const NOT_EMAILED_TOAST = "Email isn't set up, so the invite wasn't emailed. It was saved as a file: download it from the candidate's AI Interview section and send the link yourself.";
+
+export function inviteToast(data, success) {
+  if (data.skipped) return toast.success("An invite is already active");
+  if (data.emailed === false) return toast(NOT_EMAILED_TOAST, { icon: "✉️", duration: 9000 });
+  return toast.success(success);
+}
 
 const SHOWN_FOR = [
   CANDIDATE_STATUS.SHORTLISTED,
@@ -58,11 +67,12 @@ export default function InterviewInviteSection({ candidate, onChanged, sample = 
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Request failed");
-      toast.success(data.skipped ? "An invite is already active" : success);
+      inviteToast(data, success);
       await load();
       await onChanged?.();
     } catch (err) {
-      toast.error(err.message);
+      toast.error(err.message, { duration: 8000 });
+      await load(); // a failed email still created the interview: show its reason and the saved copy
     } finally {
       setBusy(null);
     }
@@ -71,6 +81,10 @@ export default function InterviewInviteSection({ candidate, onChanged, sample = 
   const status = candidate.status;
   const active = interview && [INTERVIEW_STATUS.INVITED, INTERVIEW_STATUS.OPENED].includes(interview.status);
   const emailFailed = interview?.errorMessage?.startsWith("invite_email_failed");
+  const emailSaved = interview?.errorMessage?.startsWith("invite_email_saved");
+  const emailProblem = emailFailed ? interview.errorMessage.replace(/^invite_email_failed:\s*/, "") : null;
+  // A saved copy exists whenever the email didn't go out; it carries the link, so only while the invite is open
+  const fileHref = active && (emailFailed || emailSaved) && !sample ? `/api/hiring/interviews/${interview.id}/invite-file` : null;
   const button = (name, label, Icon, onClick, className = "btn-outline") => (
     <button type="button" className={`btn btn-xs gap-1 ${className}`} disabled={Boolean(busy)} onClick={(e) => { e.stopPropagation(); onClick(); }}>
       {busy === name ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Icon className="h-3.5 w-3.5" />}
@@ -106,8 +120,25 @@ export default function InterviewInviteSection({ candidate, onChanged, sample = 
                   {interview.totalAnswers != null && <> · {interview.totalAnswers}/{interview.totalQuestions} answered</>}
                 </p>
               )}
-              {emailFailed && (
-                <p className="text-warning flex items-center gap-1"><MailWarning className="h-3.5 w-3.5" /> The invite email couldn&apos;t be sent; it will be retried.</p>
+              {(emailFailed || emailSaved) && (
+                <div className="mt-2 space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-2.5 text-base-content/80">
+                  <p className="flex items-start gap-1.5 font-medium">
+                    <MailWarning className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
+                    {emailSaved ? "Not emailed: no email service is set up." : "The invite email couldn't be sent."}
+                  </p>
+                  {emailProblem && <p className="break-words text-xs">{emailProblem}</p>}
+                  <p className="text-xs">
+                    {fileHref
+                      ? "The invite was saved as a file. Download it, then send the candidate the link inside (or forward the file)."
+                      : "Press Resend to try again."}
+                    {fileHref && emailFailed && " Or press Resend to try emailing it again."}
+                  </p>
+                  {fileHref && (
+                    <a href={fileHref} download className="btn btn-xs btn-warning gap-1" onClick={(e) => e.stopPropagation()}>
+                      <Download className="h-3.5 w-3.5" /> Download invite
+                    </a>
+                  )}
+                </div>
               )}
             </div>
           )}

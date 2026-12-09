@@ -92,7 +92,9 @@ async function applyThroughRoute(ctx, { file, name, email, filename = file, jobI
   form.append("name", name);
   form.append("email", email);
   if (file) form.append("resume", new File([fs.readFileSync(`${FIXTURES}/resumes/${file}`)], filename));
-  const request = new Request("http://localhost/api/hiring/apply", { method: "POST", body: form });
+  // Each run applies from its own address, so the per-address application limit (10 an hour) never trips on reruns
+  ctx.applyAddress ||= `demo-${crypto.randomUUID()}`;
+  const request = new Request("http://localhost/api/hiring/apply", { method: "POST", body: form, headers: { "x-forwarded-for": ctx.applyAddress } });
   const response = await ctx.route.POST(request, { params: { jobId } });
   return { status: response.status, body: await response.json() };
 }
@@ -361,10 +363,10 @@ export default {
     },
     {
       id: "S6-07",
-      title: "The shortlist picks Ayesha, Bilal and Sara; everyone else is \"not shortlisted\"",
+      title: "The shortlist picks Ayesha, Bilal and Sara; the unreadable resume waits for the recruiter; the rest are \"not shortlisted\"",
       requirement: "applyShortlist: threshold 70 and cap 3 on the real rows, then queue question generation and the invites (06 §3).",
       input: "minFitScore 70, maxShortlist 3 on the nine screened candidates",
-      expect: "3 shortlisted in the database, 6 not shortlisted; the queue receives ensure-questions once and send-invite ×3",
+      expect: "3 shortlisted in the database, 5 not shortlisted, Sana (unreadable resume) still screened for a person to read; the queue receives ensure-questions once and send-invite ×3",
       run: async (ctx) => {
         const result = await applyShortlist(ctx.job.id, {
           triggeredBy: "demo",
@@ -372,15 +374,17 @@ export default {
         });
         const names = (ids) => ids.map((id) => first(ctx.byId[id].name));
         assert.deepEqual(names(result.shortlisted), ["Ayesha", "Bilal", "Sara"]);
-        assert.equal(result.notShortlisted.length, 6);
+        assert.equal(result.notShortlisted.length, 5);
         for (const email of ["ayesha.khan@example.com", "bilal.qureshi@example.com", "sara.ahmed@example.com"]) assert.equal(await statusOf(ctx, email), "shortlisted");
-        for (const email of ["usman.tariq@example.com", "hamza.sheikh@example.com", "fatima.noor@example.com", "zara.malik@example.com", "omar.farooq@example.com", "sana.scanned@example.com"]) {
+        for (const email of ["usman.tariq@example.com", "hamza.sheikh@example.com", "fatima.noor@example.com", "zara.malik@example.com", "omar.farooq@example.com"]) {
           assert.equal(await statusOf(ctx, email), "not_shortlisted", email);
         }
+        // Score 0 because the resume couldn't be read, not because it was judged: a person decides
+        assert.equal(await statusOf(ctx, "sana.scanned@example.com"), "screened");
         const types = ctx.queue.queued.map((q) => q.type);
         assert.equal(types.filter((t) => t === "ensure-questions").length, 1);
         assert.equal(types.filter((t) => t === "send-invite").length, 3);
-        return `shortlisted: ${names(result.shortlisted).join(", ")} · not shortlisted: ${result.notShortlisted.length} · queued: ${types.join(", ")}`;
+        return `shortlisted: ${names(result.shortlisted).join(", ")} · not shortlisted: ${result.notShortlisted.length} · Sana: screened (manual review) · queued: ${types.join(", ")}`;
       },
     },
     {

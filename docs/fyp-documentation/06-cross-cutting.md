@@ -611,7 +611,7 @@ jobs:
 | **Secret** (never logged, never in the browser) | ≥ 32 random characters where the code checks it | `NEXTAUTH_SECRET`, `INTERVIEW_TICKET_SECRET`, `STORAGE_SIGNING_SECRET`, `AI_ENGINE_TOKEN`, `GROQ_API_KEY`, `DEEPGRAM_API_KEY`, `MAILGUN_API_KEY`, `MAILGUN_SIGNING_KEY`, `S3_SECRET_ACCESS_KEY`, `CRON_SECRET`, `INTERNAL_AGENT_TOKEN`, `SCRAPER_API_TOKEN`, `STRIPE_*`, `GOOGLE_SECRET`, `DATABASE_URL`, `REDIS_URL` |
 | **Public** (compiled into the browser bundle) | `NEXT_PUBLIC_` prefix; assume attackers can read them | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_INTERVIEW_WS_URL` |
 | **Tuning** | safe defaults in code | `HIRING_WORKER_CONCURRENCY` (3), `INTERVIEW_MAX_SESSIONS` (20), `INTERVIEW_SILENCE_MS` (8000), `LLM_MODEL`, `LLM_FAST_MODEL`, `STT_LANGUAGE` (en), `PUBLISH_DAILY_CAP_*` |
-| **Switches** | change behaviour | `HIRING_WORKER_MODE` (embedded/external/off), `SERVICE_CONTROL`, `EMAIL_OUTBOX`, `STORAGE_DRIVER`, `INDEED_AUTO_POST`, `POSTER_STEALTH`, `FACE_ANALYSIS_ENABLED` |
+| **Switches** | change behaviour | `HIRING_WORKER_MODE` (embedded/external/off), `SERVICE_CONTROL`, `STORAGE_DRIVER`, `INDEED_AUTO_POST`, `POSTER_STEALTH`, `FACE_ANALYSIS_ENABLED` |
 
 **Minimum to run the hiring demo.** Postgres (`DATABASE_URL`, `DATABASE_SSL=false` locally), Redis (`REDIS_URL`), `NEXTAUTH_SECRET` and `NEXTAUTH_URL`, `GROQ_API_KEY`, `INTERVIEW_TICKET_SECRET`, `STORAGE_SIGNING_SECRET`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_INTERVIEW_WS_URL`, and `AI_ENGINE_TOKEN` (the same value in the engine, worker and AI engine). Everything else degrades.
 
@@ -621,7 +621,7 @@ jobs:
 |---|---|
 | `GROQ_API_KEY` | `LlmError`; queued screening retries then dead-letters; the interview loop uses fallbacks (keyword score, canned follow-ups); Whisper fallback also unavailable |
 | `DEEPGRAM_API_KEY` | `sttProvider()` returns "whisper": chunked transcription through Groq, no live captions |
-| `MAILGUN_API_KEY` | emails are written to `.storage/outbox` in development (or when `EMAIL_OUTBOX=local`); otherwise sending fails and is retried |
+| `MAILGUN_API_KEY` / `SMTP_SERVER`+`SENDER_EMAIL`+`SENDER_PASSWORD` | candidate emails go through whichever is set (Mailgun first); with neither, each email is saved under `outbox/` in storage and the recruiter downloads the invite ("Download invite"); a failed send also saves the copy and is retried |
 | `REDIS_URL` | the client is built from `REDIS_HOST/PORT/PASSWORD` (ioredis defaults to `localhost:6379` if those are unset too). With no Redis reachable: enqueue fails, the apply route logs it and **still saves the application**; the candidate rate limiter **fails open**; the worker makes no progress |
 | `AI_ENGINE_TOKEN` | the AI engine answers 503 to every route except `/health` (fail closed); the room falls back to the browser voice; analysis reports the measurement as unavailable |
 | `INTERVIEW_TICKET_SECRET` or `STORAGE_SIGNING_SECRET` (or shorter than 32 characters) | the route that needs it returns an error (fail closed) |

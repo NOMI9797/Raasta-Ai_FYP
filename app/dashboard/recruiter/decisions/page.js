@@ -7,7 +7,7 @@ import { SAMPLE_DECISIONS as SAMPLE } from "@/components/hiring/sampleDecisions"
 
 // Sample requests to preview the queue while nothing is waiting.
 // Set SAMPLE_DECISIONS to false (or delete this block) to show the real queue again.
-const SAMPLE_DECISIONS = true; // the requests live in components/hiring/sampleDecisions.js
+const SAMPLE_DECISIONS = false; // the requests live in components/hiring/sampleDecisions.js
 // Decisions: everything that waits for you, from every job, in one queue: the hiring agent's requests
 // and evaluated candidates waiting for a final decision. Each job shows its own in its workspace.
 // Same layout as Home, Jobs, Candidates and Interviews: full width, the page name lives in the top bar.

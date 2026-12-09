@@ -13,12 +13,16 @@
 //  - the follow-up prompt receives the analysis reasons.
 //  - the interviewer's own voice, heard again through the speakers, is cut out of the answer (echo-guard);
 //  - "end the interview" is honoured, and a refusal moves on instead of earning a follow-up (intent).
+//  - follow-ups serve the planned question: the policy (follow-up-policy.js) probes one specific gap the
+//    answer left, never a tangent; off-topic answers and steering are brought back once; "can you repeat
+//    that?" and empty answers get the question again; each gap is probed once and no question is repeated.
 // Relative imports only — runs in the interview engine.
 import { randomUUID } from "crypto";
 import { stripEchoes } from "./echo-guard";
-import { detectEndRequest, isDecline } from "./intent";
+import { detectEndRequest } from "./intent";
+import { classifyAnswer, contentWords, decideNextStep, fallbackFollowUp, gapKey, isDuplicateQuestion, reaskText, redirectText } from "./follow-up-policy";
 import { languageNoticeText, languageReminderText } from "./language";
-import { DEFAULT_INTERVIEW_MINUTES, QUESTION_MIN_MS, describeLength, followUpAffordable, planInterview, warningThresholds } from "./time-plan";
+import { DEFAULT_INTERVIEW_MINUTES, QUESTION_MIN_MS, describeLength, followUpAffordable, followUpAllowed, planInterview, warningThresholds } from "./time-plan";
 
 export const READY_WORDS = /\b(yes|ready|sure|okay|ok|yeah|let'?s|start|begin)\b/i;
 export const GUARD_CHARS = 10;            // candidate kept talking → don't speak over them
@@ -32,6 +36,7 @@ export const SKIP_MIN_REMAINING = 6;      // skip heuristic is off when fewer qu
 const ACK_SLACK_MS = 4000;                // client never sent ai_done_speaking → continue anyway
 const TICK_MS = 1000;
 const HISTORY_LIMIT = 12;
+const FOLLOW_UPS_KEPT = 40;               // follow-up texts remembered so none is asked twice
 const RECENT_ANSWERS = 10;
 const ECHO_WINDOW_MS = 90 * 1000;         // how long after the interviewer spoke its words can come back as echo
 const RECENT_SPOKEN = 4;
@@ -52,15 +57,17 @@ export function endedByCandidateText({ firstName }) {
 }
 
 /**
- * Skip-if-already-answered heuristic from the earlier loop: ≥ 50% of the question's words longer
- * than 3 characters appear in the last 10 candidate answers. Questions without such words are never skipped.
+ * Skip-if-already-answered heuristic: at least 60% (and at least 2) of the question's topic words appear
+ * in the last 10 candidate answers. Topic words leave out function words and the vocabulary every
+ * question shares ("describe", "your", "experience", "project"): counting those skipped planned questions
+ * after any long answer. Questions with fewer than 2 topic words are never skipped.
  */
 export function looksAlreadyAnswered(questionText, recentAnswers) {
-  const words = String(questionText || "").toLowerCase().split(/\s+/).map((w) => w.replace(/[^a-z0-9+#.-]/g, "")).filter((w) => w.length > 3);
-  if (!words.length) return false;
-  const text = recentAnswers.join(" ").toLowerCase();
-  const hits = words.filter((w) => text.includes(w)).length;
-  return hits >= Math.ceil(words.length * 0.5);
+  const words = contentWords(questionText);
+  if (words.length < 2) return false;
+  const said = new Set(contentWords(recentAnswers.join(" ")));
+  const hits = words.filter((w) => said.has(w)).length;
+  return hits >= 2 && hits >= Math.ceil(words.length * 0.6);
 }
 
 function estimateSpeechMs(text) {
@@ -148,6 +155,9 @@ export class InterviewSession {
       currentKind: null,
       followUpDepth: 0,
       followUpContext: null,
+      probedGaps: [],        // gaps already probed on the current planned question (gapKey)
+      redirects: 0,          // times the candidate was brought back to the current planned question
+      followUpsAsked: [],    // every follow-up spoken, so none is asked twice
       currentAnswerBuffer: "",
       lastAnswerAt: null,
       startedAt: null,
@@ -589,8 +599,9 @@ export class InterviewSession {
         return;
       }
 
-      const declined = isDecline(answer);
-      const plan = await this.planNext({ answer, snap, base, force, declined });
+      const classification = classifyAnswer(answer);
+      const declined = classification.shape === "decline";
+      const plan = await this.planNext({ answer, snap, base, force, classification });
 
       // Pre-speak guard: the candidate is still answering → keep listening, commit nothing
       if (!force && plan.type !== "closing_forced" && this.state.currentAnswerBuffer.length > GUARD_CHARS) {
@@ -601,17 +612,30 @@ export class InterviewSession {
         return;
       }
 
+      if (plan.type === "reask") {
+        // "Can you repeat that?" or nothing heard: not an answer. The words stay in the transcript only.
+        if (answer) await this.appendCandidateTurn(answer, snap.baseQuestionId, answeredAt);
+        this.state.repeatCount += 1;
+        await this.persistState();
+        await this.speak({ kind: snap.kind || "question", text: `${this.takeLanguageReminder()}${plan.text}`, questionText: snap.questionText });
+        return;
+      }
+
       await this.saveAnswer({ answer, snap, base, answeredAt, declined });
 
-      if (plan.type === "follow_up") {
+      if (plan.type === "follow_up" || plan.type === "redirect") {
         this.state.followUpDepth = snap.depth + 1;
         this.state.currentQuestionId = `fu-${randomUUID()}`;
-        this.state.currentQuestionText = plan.text;
+        this.state.currentQuestionText = plan.questionText;
         this.state.currentKind = "follow_up";
-        this.state.followUpContext = { reason: plan.reason?.condition || null, fallback: plan.fallback };
+        this.state.followUpContext = { reason: plan.reason, fallback: Boolean(plan.fallback), gap: plan.gap || null, redirect: plan.type === "redirect" };
+        if (plan.gap) this.state.probedGaps = [...(this.state.probedGaps || []), gapKey(plan.gap)];
+        if (plan.type === "redirect") this.state.redirects = (this.state.redirects || 0) + 1;
+        else this.state.followUpsAsked = [...(this.state.followUpsAsked || []), plan.questionText].slice(-FOLLOW_UPS_KEPT);
         this.state.repeatCount = 0;
         await this.persistState();
-        await this.speak({ kind: "follow_up", text: `${this.takeLanguageReminder()}${plan.text}`, questionText: plan.text });
+        this.deps.log("info", { msg: "follow-up decided", interviewId: this.interview.id, action: plan.type, reason: plan.reason, fallback: Boolean(plan.fallback) });
+        await this.speak({ kind: "follow_up", text: `${this.takeLanguageReminder()}${plan.text}`, questionText: plan.questionText });
       } else if (plan.type === "question") {
         this.commitQuestion(plan.next);
         await this.persistState();
@@ -628,32 +652,90 @@ export class InterviewSession {
     }
   }
 
-  async planNext({ answer, snap, base, force, declined = false }) {
+  /**
+   * What comes after this answer: a follow-up on a gap, the question again (asked for, or nothing
+   * heard), a redirect back to the question, the next planned question, or the goodbye.
+   * The decision is libs/interview/follow-up-policy.js; this method supplies the budget and the analysis.
+   */
+  async planNext({ answer, snap, base, force, classification = classifyAnswer(answer) }) {
     if (force || this.state.timeUpAt) return { type: force ? "closing_forced" : "closing" };
 
-    // A refusal or "I don't know" gets no follow-up: asking again only repeats the question
-    if (answer && !declined && snap.depth < this.config.maxFollowUps && this.canAffordFollowUp()) {
-      const questionForAnalysis = snap.kind === "follow_up"
-        ? { question: snap.questionText, category: null, expectedKeywords: [] }
-        : base || { question: snap.questionText, expectedKeywords: [] };
-      const analysis = await this.deps.analyze(answer, questionForAnalysis, { candidateSkills: this.candidateContext?.skills || [] });
-      if (analysis?.shouldFollowUp) {
-        const followUp = await this.deps.followUp({
-          question: questionForAnalysis,
-          answer,
-          analysis,
-          reason: analysis.reasonForFollowUp,
-          history: this.state.history,
-          candidate: this.candidateContext,
-          role: this.roleContext,
-          depth: snap.depth,
-        });
-        if (followUp?.question) return { type: "follow_up", text: followUp.question, reason: analysis.reasonForFollowUp, fallback: followUp.fallback };
-      }
+    const depth = snap.depth;
+    const maxFollowUps = this.config.maxFollowUps;
+    const budget = {
+      followUp: depth < maxFollowUps && followUpAllowed({ remainingMs: this.remainingMs(), questionsLeft: this.state.questionQueue.length, depth, maxFollowUps }),
+      redirect: depth < maxFollowUps && this.canAffordFollowUp(),
+      reask: (this.state.repeatCount || 0) < MAX_REPEATS && Boolean(snap.questionText),
+    };
+    // The planned question anchors every follow-up, also the answer to a follow-up
+    const question = base || { question: snap.questionText, expectedKeywords: [] };
+    const needsAnalysis = ["short", "long", "answer"].includes(classification.shape) && (budget.followUp || budget.redirect);
+    const analysis = needsAnalysis
+      ? await this.deps.analyze(answer, question, {
+        candidateSkills: this.candidateContext?.skills || [],
+        roleSkills: this.roleContext?.skills || [],
+        roleTitle: this.roleContext?.title || this.job?.title || null,
+        currentPrompt: depth > 0 ? snap.questionText : null,
+        probed: this.state.probedGaps || [],
+      })
+      : null;
+
+    const step = decideNextStep({
+      classification,
+      analysis,
+      answer,
+      question,
+      role: this.roleContext,
+      depth,
+      budget,
+      probed: this.state.probedGaps || [],
+      redirects: this.state.redirects || 0,
+    });
+
+    if (step.action === "reask") return { type: "reask", reason: step.reason, text: reaskText({ reason: step.reason, questionText: snap.questionText }) };
+    if (step.action === "redirect") {
+      // Back to what was being asked: the planned question, or the follow-up they drifted away from
+      const questionText = snap.questionText || question.question;
+      return { type: "redirect", reason: step.reason, questionText, text: redirectText({ steering: step.steering, questionText }) };
+    }
+    if (step.action === "follow_up") {
+      const followUp = await this.writeFollowUp({ step, answer, analysis, question, snap, classification });
+      if (followUp) return followUp;
     }
     if (this.remainingMs() < QUESTION_MIN_MS) return { type: "closing" };
     const next = this.peekNextQuestion();
     return next ? { type: "question", next } : { type: "closing" };
+  }
+
+  /** The follow-up for the chosen gap, or null when every candidate text would repeat an earlier question. */
+  async writeFollowUp({ step, answer, analysis, question, snap, classification }) {
+    const askedQuestions = [...this.state.questionsAsked.map((q) => q.questionText), ...(this.state.followUpsAsked || [])];
+    const upcomingQuestions = this.state.questionQueue.map((id) => this.questionById.get(id)?.question).filter(Boolean);
+    const result = await this.deps.followUp({
+      question,
+      currentPrompt: snap.depth > 0 ? snap.questionText : null,
+      answer,
+      analysis,
+      gap: step.gap,
+      reason: { condition: step.gap.type, message: step.gap.about || step.gap.type },
+      history: this.state.history,
+      candidate: this.candidateContext,
+      role: this.roleContext,
+      depth: snap.depth,
+      askedQuestions,
+      upcomingQuestions,
+      answerShape: classification.shape,
+    });
+    const others = [...askedQuestions, ...upcomingQuestions];
+    let text = result?.question || null;
+    let fallback = Boolean(result?.fallback);
+    if (text && isDuplicateQuestion(text, others)) {
+      text = fallbackFollowUp(step.gap);
+      fallback = true;
+      if (text && isDuplicateQuestion(text, others)) text = null;
+    }
+    if (!text) return null;
+    return { type: "follow_up", text, questionText: text, reason: step.gap.type, gap: step.gap, fallback };
   }
 
   /** A follow-up is only asked while every question still to come keeps its minimum time. */
@@ -698,8 +780,25 @@ export class InterviewSession {
     this.state.currentKind = "question";
     this.state.followUpDepth = 0;
     this.state.followUpContext = null;
+    this.state.probedGaps = [];
+    this.state.redirects = 0;
     this.state.repeatCount = 0;
     this.state.questionIndex += 1;
+  }
+
+  /** A candidate turn kept in the transcript only (not an answer: no response row, no score). */
+  async appendCandidateTurn(text, questionId, startedAt) {
+    await this.deps.repo.appendTurn(this.interview.id, {
+      seq: ++this.state.seq,
+      speaker: "candidate",
+      kind: "answer",
+      questionId,
+      text,
+      startedAt,
+      endedAt: new Date(this.deps.now()),
+      offsetMs: this.offsetMs(startedAt.getTime()),
+    });
+    this.pushHistory("candidate", text);
   }
 
   async saveAnswer({ answer, snap, base, answeredAt, declined = false }) {

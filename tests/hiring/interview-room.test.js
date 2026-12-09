@@ -68,11 +68,25 @@ test("upload queue: sequential, retries with backoff, gives up after 3 retries",
   queue.add({ kind: "video", part: 0, blob: new Blob(["c"]) });
   queue.add({ kind: "audio", part: 2, final: true, blob: new Blob(["d"]) });
   await queue.drain();
-  assert.deepEqual(calls.map((c) => `${c.kind}${c.part}`), ["audio0", "audio1", "audio1", "audio1", "video0", "video0", "video0", "video0", "audio2"]);
-  assert.equal(calls.at(-1).final, "true");
+  // audio2 jumps ahead of video0 (audio first); audio1 recovers after two failures, audio2 gives up
+  assert.deepEqual(calls.map((c) => `${c.kind}${c.part}`), ["audio0", "audio1", "audio1", "audio1", "audio2", "audio2", "audio2", "audio2", "video0"]);
+  assert.equal(calls[4].final, "true");
   assert.match(calls[0].url, /^\/api\/interview\/tok\/upload$/);
   assert.deepEqual(sleeps, [1000, 2000, 1000, 2000, 4000]);
   assert.deepEqual(queue.status(), { pending: 0, uploaded: 3, failed: 1 });
+});
+
+test("upload queue: behaviour and audio parts go before waiting video parts, each kind in order", async () => {
+  const { impl, calls } = fakeFetch([]);
+  const queue = new UploadQueue("tok", { fetchImpl: impl, sleep: async () => {} });
+  queue.add({ kind: "video", part: 0, blob: new Blob(["v0"]) }); // starts at once
+  queue.add({ kind: "video", part: 1, blob: new Blob(["v1"]) });
+  queue.add({ kind: "audio", part: 0, blob: new Blob(["a0"]) });
+  queue.add({ kind: "video", part: 2, final: true, blob: new Blob(["v2"]) });
+  queue.add({ kind: "behavior", part: 0, blob: new Blob(["{}"]) });
+  queue.add({ kind: "audio", part: 1, final: true, blob: new Blob(["a1"]) });
+  await queue.drain();
+  assert.deepEqual(calls.map((c) => `${c.kind}${c.part}`), ["video0", "behavior0", "audio0", "audio1", "video1", "video2"]);
 });
 
 test("upload queue: a 4xx (other than 408/429) is not retried", async () => {

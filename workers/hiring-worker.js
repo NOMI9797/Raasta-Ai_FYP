@@ -12,11 +12,13 @@ import { getRedisClient, closeRedisConnection } from "../libs/redis";
 import { STREAM, DEAD, GROUP, enqueue, moveDueDelayed, parseStreamEntry } from "../libs/hiring/queue";
 import { screenCandidate } from "../libs/hiring/fit-scorer";
 import { applyShortlist } from "../libs/hiring/shortlist";
+import { findMissedScreenings, queueScreening } from "../libs/hiring/screening-queue";
 import { queueAfterShortlist, notifyScreeningComplete } from "../libs/hiring/shortlist-hooks";
 import { acquireQuestionLock, ensureJobQuestions, personaliseCandidate } from "../libs/interview/question-bank";
 import { abandonStaleSessions, expireStaleInvites, findDueReminders, sendInvite, sendReminder } from "../libs/hiring/invitations";
 import { analyseInterview, assembleRecording, markAnalysisFailed } from "../libs/interview/analysis";
 import { finalizeCandidate } from "../libs/hiring/finalize";
+import { purgeExpiredRecordings } from "../libs/hiring/recording-retention";
 import { sendOutcomeEmail } from "../libs/hiring/decisions";
 import { advanceRun } from "../libs/agent/recruiter-agent";
 import { advanceSalesRun } from "../libs/sales/agent/sales-agent";
@@ -142,18 +144,27 @@ export const handlers = {
     timeoutMs: 5 * 60 * 1000,
     async run({ interviewId, kind = null }) {
       // strict: a failed join is thrown, so it is retried (or dead-lettered at once when retrying can't help)
-      return assembleRecording(interviewId, { kind, strict: true });
+      // cleanUp: the final part has arrived, so the parts are deleted once their joined file is saved
+      const result = await assembleRecording(interviewId, { kind, strict: true, cleanUp: true });
+      // Analyse now instead of at the analysis job's next 30 s check (docs/ai-hiring/21-performance.md §9).
+      // It starts once the audio is joined, and skips the interview if it is already analysed.
+      if (result?.keys?.audio) await enqueue("analyse-interview", { interviewId, fromRecording: true }, {}, redis);
+      return result;
     },
   },
 
   // Stage 2: analyse the recording; waits (re-queues every 30 s) while uploads are finishing
   "analyse-interview": {
     timeoutMs: 15 * 60 * 1000,
-    async run({ interviewId, force = false }, { attempt }) {
+    async run({ interviewId, force = false, fromRecording = false }, { attempt }) {
       // One analysis per interview at a time (e.g. a re-analyse while the first one is running)
       const lockKey = `lock:analyse:${interviewId}`;
       if (!(await redis.set(lockKey, WORKER_ID, "PX", 15 * 60 * 1000, "NX"))) {
-        await enqueue("analyse-interview", { interviewId, force }, { delayMs: ANALYSIS_RETRY_MS }, redis);
+        // A run queued by a finished recording join adds nothing while another run holds the interview: that run
+        // either analyses it or, if it is still waiting for the recording, queues its own next check. Re-queuing it
+        // would start a second 30-second checking loop for the same interview.
+        if (fromRecording && !force) return { interviewId, busy: true, dropped: true };
+        await enqueue("analyse-interview", { interviewId, force, fromRecording }, { delayMs: ANALYSIS_RETRY_MS }, redis);
         return { interviewId, busy: true };
       }
       let result;
@@ -166,6 +177,9 @@ export const handlers = {
       } finally {
         if ((await redis.get(lockKey)) === WORKER_ID) await redis.del(lockKey);
       }
+      // A run queued by a finished recording join doesn't start its own 30 s checks: the run queued when the
+      // interview ended keeps checking, so there is only ever one of them
+      if (result.waiting && fromRecording) return { interviewId, waitingForRecording: true };
       if (result.waiting) {
         await enqueue("analyse-interview", { interviewId, force }, { delayMs: ANALYSIS_RETRY_MS }, redis);
         return { interviewId, waitingForRecording: true };
@@ -221,6 +235,14 @@ const sweeps = [
     const expired = await expireStaleInvites();
     if (expired) log("info", { msg: "invites expired", count: expired });
   }],
+  ["screen missed applications", async () => {
+    // Applications that arrived while the queue was unreachable (docs/ai-hiring/13)
+    const missed = await findMissedScreenings();
+    if (missed.length) {
+      await queueScreening(missed, { enqueueJob: (type, payload) => enqueue(type, payload, {}, redis) });
+      log("info", { msg: "missed screenings queued", count: missed.length });
+    }
+  }],
   ["queue reminders", async () => {
     const due = await findDueReminders();
     for (const interviewId of due) await enqueue("send-reminder", { interviewId }, {}, redis);
@@ -232,6 +254,11 @@ const sweeps = [
     const runs = (await listActiveRuns()).filter((r) => r.status !== RUN_STATUS.PAUSED);
     for (const run of runs) await requestAgentTick(run.id, { redis });
     if (runs.length) log("info", { msg: "agent ticks queued", count: runs.length });
+  }],
+  ["delete old recordings", async () => {
+    // RECORDING_RETENTION_DAYS after an interview ended its recording is deleted (scores and transcript stay)
+    const result = await purgeExpiredRecordings();
+    if (result.purged || result.failed) log("info", { msg: "old recordings deleted", ...result });
   }],
   ["close stale sessions", async () => {
     const result = await abandonStaleSessions({ enqueueJob: (type, payload) => enqueue(type, payload, {}, redis) });

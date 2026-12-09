@@ -4,10 +4,9 @@ import { candidates, jobs, interviews } from "@/libs/schema";
 import { eq, and, desc, inArray } from "drizzle-orm";
 import { withAuth } from "@/libs/auth-middleware";
 
-// Adds `latestInterview` (summary of the most recent interview, or null) to each candidate
-async function withLatestInterview(rows) {
-  if (rows.length === 0) return rows;
-  const latest = await db
+// The most recent interview of each candidate the subquery selects (summary fields only)
+function latestInterviews(candidateIds) {
+  return db
     .selectDistinctOn([interviews.candidateId], {
       candidateId: interviews.candidateId,
       id: interviews.id,
@@ -21,8 +20,12 @@ async function withLatestInterview(rows) {
       analysisStatus: interviews.analysisStatus,
     })
     .from(interviews)
-    .where(inArray(interviews.candidateId, rows.map((r) => r.id)))
+    .where(inArray(interviews.candidateId, candidateIds))
     .orderBy(interviews.candidateId, desc(interviews.createdAt));
+}
+
+// Adds `latestInterview` (summary of the most recent interview, or null) to each candidate
+function withLatestInterview(rows, latest) {
   const byCandidate = new Map(latest.map(({ candidateId, ...summary }) => [candidateId, summary]));
   return rows.map((r) => ({ ...r, latestInterview: byCandidate.get(r.id) || null }));
 }
@@ -30,6 +33,8 @@ async function withLatestInterview(rows) {
 // GET /api/hiring/candidates
 //   ?jobId=xxx  — list candidates for one job (with job details)
 //   no jobId    — list all candidates across all jobs owned by the user
+// The queries run side by side (one round trip to a cloud database instead of three, docs/ai-hiring/21 §11):
+// the candidates and their interviews are selected by subquery, and nothing is returned unless the job is the user's.
 export const GET = withAuth(async (request, { user }) => {
   try {
     const { searchParams } = new URL(request.url);
@@ -37,45 +42,34 @@ export const GET = withAuth(async (request, { user }) => {
     const isAdmin = user.role === "admin";
 
     if (jobId) {
-      const [job] = await db
-        .select()
-        .from(jobs)
-        .where(
-          isAdmin
-            ? eq(jobs.id, jobId)
-            : and(eq(jobs.id, jobId), eq(jobs.userId, user.id))
-        )
-        .limit(1);
+      const owned = isAdmin ? eq(jobs.id, jobId) : and(eq(jobs.id, jobId), eq(jobs.userId, user.id));
+      const ownedJobIds = db.select({ id: jobs.id }).from(jobs).where(owned);
+      const candidateIds = db.select({ id: candidates.id }).from(candidates).where(inArray(candidates.jobId, ownedJobIds));
+      const [[job], rows, latest] = await Promise.all([
+        db.select().from(jobs).where(owned).limit(1),
+        db.select().from(candidates).where(inArray(candidates.jobId, ownedJobIds)).orderBy(desc(candidates.appliedAt)),
+        latestInterviews(candidateIds),
+      ]);
 
       if (!job) {
         return NextResponse.json({ error: "Job not found" }, { status: 404 });
       }
-
-      const rows = await db
-        .select()
-        .from(candidates)
-        .where(eq(candidates.jobId, jobId))
-        .orderBy(desc(candidates.appliedAt));
-
-      return NextResponse.json({ success: true, candidates: await withLatestInterview(rows), job });
+      return NextResponse.json({ success: true, candidates: withLatestInterview(rows, latest), job });
     }
 
     // Unified candidate view — all candidates across the user's jobs.
-    const ownedJobs = isAdmin
-      ? await db.select().from(jobs)
-      : await db.select().from(jobs).where(eq(jobs.userId, user.id));
+    const ownedJobIds = isAdmin ? db.select({ id: jobs.id }).from(jobs) : db.select({ id: jobs.id }).from(jobs).where(eq(jobs.userId, user.id));
+    const candidateIds = db.select({ id: candidates.id }).from(candidates).where(inArray(candidates.jobId, ownedJobIds));
+    const [ownedJobs, rows, latest] = await Promise.all([
+      isAdmin ? db.select().from(jobs) : db.select().from(jobs).where(eq(jobs.userId, user.id)),
+      db.select().from(candidates).where(inArray(candidates.jobId, ownedJobIds)).orderBy(desc(candidates.appliedAt)),
+      latestInterviews(candidateIds),
+    ]);
 
     if (ownedJobs.length === 0) {
       return NextResponse.json({ success: true, candidates: [], jobs: [] });
     }
-
-    const rows = await db
-      .select()
-      .from(candidates)
-      .where(inArray(candidates.jobId, ownedJobs.map((j) => j.id)))
-      .orderBy(desc(candidates.appliedAt));
-
-    return NextResponse.json({ success: true, candidates: await withLatestInterview(rows), jobs: ownedJobs });
+    return NextResponse.json({ success: true, candidates: withLatestInterview(rows, latest), jobs: ownedJobs });
   } catch (error) {
     console.error("List candidates error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

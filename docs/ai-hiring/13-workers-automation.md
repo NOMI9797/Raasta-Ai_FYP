@@ -34,7 +34,7 @@ loop:    XREADGROUP GROUP hiring-workers <WORKER_ID> COUNT 5 BLOCK 5000 STREAMS 
            failure → attempt < 3 ? enqueue(same, delay 2^attempt × 10s) + XACK : XADD hiring:jobs:dead … + XACK
 every 5s:   move due items from ZSET hiring:delayed → stream
 every 60s:  XAUTOCLAIM idle > 5 min (recover messages from crashed workers)
-every 15m:  sweep → expireStaleInvites(), sendReminders(), abandonStaleSessions() (interviews in_progress with last_activity_at older than resumeWindowMinutes + 5 and no live session)
+every 15m:  sweep → findMissedScreenings() (applications the queue never got, doc 24), expireStaleInvites(), sendReminders(), abandonStaleSessions() (interviews in_progress with last_activity_at older than resumeWindowMinutes + 5 and no live session)
 SIGTERM:    stop reading, finish in-flight, exit
 ```
 Concurrency: `HIRING_WORKER_CONCURRENCY` (default 3). LLM-heavy handlers respect Groq rate limits: on a 429, back off using the `retry-after` header.

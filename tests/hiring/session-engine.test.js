@@ -199,8 +199,11 @@ test("5. pre-speak guard: candidate keeps talking → nothing spoken or committe
   assert.equal(t.session.state.followUpDepth, 1);
 });
 
-test("6. follow-up cap: always-follow-up analyzer → 2 follow-ups, then the next base question", async () => {
-  const t = setup({ analyze: async () => ({ shouldFollowUp: true, reasons: [{ condition: "multi_step_required" }], reasonForFollowUp: { condition: "multi_step_required", message: "m" } }) });
+test("6. follow-up cap: an analyzer that always finds a new gap → 2 follow-ups, then the next base question", async () => {
+  // A different gap every time (the same gap is never probed twice: see "follow-up policy" below)
+  const gaps = [[{ type: "missing_example" }], [{ type: "missing_depth", skill: "verbs" }], [{ type: "missing_depth", skill: "resources" }]];
+  let call = 0;
+  const t = setup({ analyze: async () => ({ relevance: "on_topic", gaps: gaps[call++] }) });
   await toFirstQuestion(t);
   const kinds = [];
   for (let i = 0; i < 3; i += 1) {
@@ -214,7 +217,8 @@ test("6. follow-up cap: always-follow-up analyzer → 2 follow-ups, then the nex
   assert.equal(t.ofType("question").at(-1).text, QUESTIONS[1].question);
   const responses = t.calls.createResponse;
   assert.deepEqual(responses.map((r) => [r.questionId, r.isFollowUp, r.followUpDepth]), [["q1", false, 0], ["q1", true, 1], ["q1", true, 2]]);
-  assert.equal(responses[1].followUpReason, "multi_step_required");
+  assert.equal(responses[1].followUpReason, "missing_example");
+  assert.equal(responses[2].followUpReason, "missing_depth");
   // Follow-ups keep the base question's index
   assert.deepEqual(t.ofType("question").map((q) => q.index), [1, 1, 1, 2]);
 });
@@ -726,4 +730,120 @@ test("language: nothing is said while the interviewer is speaking, or after the 
   await t.session.end("finished");
   await t.session.onNonEnglishSpeech({ language: "urdu" });
   assert.equal(t.session.state.languageNotices, 0);
+});
+
+// ───────────────────────────── follow-up policy in the loop ─────────────────────────────
+// (decisions themselves: tests/hiring/follow-up-policy.test.js)
+
+async function answer(t, text) {
+  if (text) t.session.onSttFinal(text, {});
+  t.session.onAnswerDone();
+  await settle();
+  const question = t.ofType("question").at(-1);
+  await t.ackSpeech();
+  return question;
+}
+
+test("policy: 'can you repeat the question?' gets the question again; it is not an answer and asks no LLM", async () => {
+  let analysed = 0;
+  const t = setup({ analyze: async () => { analysed += 1; return { relevance: "on_topic", gaps: [] }; } });
+  await toFirstQuestion(t);
+  const again = await answer(t, "Sorry, can you repeat the question?");
+  assert.equal(t.lastSpeaking().text, `Of course. ${QUESTIONS[0].question}`);
+  assert.deepEqual([again.kind, again.text, again.index], ["question", QUESTIONS[0].question, 1]);
+  assert.equal(t.calls.createResponse.length, 0, "no response row, no score");
+  assert.ok(t.calls.appendTurn.some((turn) => turn.speaker === "candidate" && /repeat the question/.test(turn.text)), "kept in the transcript");
+  assert.equal(analysed, 0);
+
+  const next = await answer(t, LONG_ANSWER);
+  assert.equal(next.text, QUESTIONS[1].question);
+  assert.deepEqual(t.calls.createResponse.map((r) => [r.questionId, r.followUpDepth]), [["q1", 0]]);
+});
+
+test("policy: nothing heard ('Thank you.' from the speech model) → the question once more, then the interview moves on", async () => {
+  const t = setup();
+  await toFirstQuestion(t);
+  await answer(t, "Thank you.");
+  assert.equal(t.lastSpeaking().text, `I didn't catch an answer there. ${QUESTIONS[0].question}`);
+  assert.equal(t.calls.createResponse.length, 0);
+  await answer(t, "");
+  const third = await answer(t, "");
+  assert.equal(third.text, QUESTIONS[1].question, "after two re-asks the interview moves on");
+});
+
+test("policy: an off-topic answer is brought back to the planned question once, never followed up; the second time it moves on", async () => {
+  const followUps = [];
+  const t = setup({
+    analyze: async () => ({ relevance: "off_topic", steering: false, gaps: [{ type: "unverified_claim", about: "runs a bakery" }] }),
+    followUp: async (ctx) => { followUps.push(ctx); return { question: "Tell me more about your bakery?", fallback: false }; },
+  });
+  await toFirstQuestion(t);
+  const redirect = await answer(t, "What I really love is baking bread, I run a bakery on the weekends and it sells out");
+  assert.equal(redirect.kind, "follow_up");
+  assert.equal(redirect.text, QUESTIONS[0].question, "the screen shows the planned question");
+  assert.equal(t.lastSpeaking().text, `Let me bring us back to the question. ${QUESTIONS[0].question}`);
+  assert.equal(followUps.length, 0, "the tangent is never followed");
+
+  const next = await answer(t, "Still thinking about sourdough recipes and how long the dough should rest overnight");
+  assert.equal(next.text, QUESTIONS[1].question);
+  assert.deepEqual(t.calls.createResponse.map((r) => [r.followUpDepth, r.followUpReason]), [[0, null], [1, "redirect_off_topic"]]);
+});
+
+test("policy: a candidate asking about the salary is answered politely and brought back", async () => {
+  const t = setup();
+  await toFirstQuestion(t);
+  await answer(t, "Before that, what is the salary for this role?");
+  assert.match(t.lastSpeaking().text, /hiring team will be glad to answer it after the interview\. For now, let's stay with this one\. Explain how you would design/);
+});
+
+test("policy: the same gap is probed once per question; the answer to a follow-up is judged against the planned question", async () => {
+  const seen = [];
+  const t = setup({
+    analyze: async (text, question, context) => { seen.push({ question: question.question, context }); return { relevance: "on_topic", gaps: [{ type: "missing_example", about: "a real API they designed" }] }; },
+  });
+  await toFirstQuestion(t);
+  const first = await answer(t, LONG_ANSWER);
+  assert.equal(first.kind, "follow_up");
+  const next = await answer(t, `${LONG_ANSWER} and also pagination`);
+  assert.equal(next.text, QUESTIONS[1].question, "no second follow-up on the same gap");
+  assert.equal(seen[1].question, QUESTIONS[0].question, "anchored to the planned question, not the follow-up text");
+  assert.equal(seen[1].context.currentPrompt, "Can you give a concrete example?");
+  assert.deepEqual(seen[1].context.probed, ["missing_example:"]);
+  assert.deepEqual(seen[0].context.roleSkills, []);
+  assert.equal(seen[0].context.roleTitle, "DevOps Engineer");
+});
+
+test("policy: a follow-up that would repeat a planned question is replaced by the gap's own question", async () => {
+  let context = null;
+  const t = setup({
+    analyze: async () => ({ relevance: "on_topic", gaps: [{ type: "missing_depth", skill: "verbs" }] }),
+    followUp: async (ctx) => { context = ctx; return { question: "Can you describe a deployment pipeline you built?", fallback: false }; },
+  });
+  await toFirstQuestion(t);
+  const followUp = await answer(t, LONG_ANSWER);
+  assert.equal(followUp.text, "Could you go a level deeper on verbs: how exactly did you use it, and why that way?");
+  assert.deepEqual(context.upcomingQuestions, [QUESTIONS[1].question, QUESTIONS[2].question]);
+  assert.deepEqual(context.askedQuestions, [QUESTIONS[0].question]);
+  assert.deepEqual(context.gap, { type: "missing_depth", about: null, skill: "verbs" });
+  assert.equal(context.answerShape, "answer");
+  assert.equal(t.session.state.followUpContext.fallback, true);
+  assert.deepEqual(t.session.state.followUpsAsked, [followUp.text]);
+});
+
+test("policy: a short answer that starts with 'No' is an answer, not a refusal; no gap found → next question, no follow-up", async () => {
+  let analysed = 0;
+  const t = setup({ analyze: async () => { analysed += 1; return { relevance: "on_topic", gaps: [] }; } });
+  await toFirstQuestion(t);
+  const next = await answer(t, "No, I have used REST resources and verbs for three years");
+  assert.equal(analysed, 1);
+  assert.equal(next.text, QUESTIONS[1].question);
+  assert.notEqual(t.calls.updateResponseScore[0]?.result.reasoning, "The candidate declined to answer.");
+});
+
+test("policy: 'I quit my last job because…' is an answer, not a request to end the interview", async () => {
+  const t = setup();
+  await toFirstQuestion(t);
+  const next = await answer(t, "I quit my last job because the team stopped doing code reviews");
+  assert.equal(next.text, QUESTIONS[1].question);
+  assert.equal(t.session.state.endedByCandidate, false);
 });

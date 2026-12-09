@@ -107,3 +107,17 @@ export function toBatch(samples, startedAt) {
   }
   return batch;
 }
+
+/**
+ * Why camera tracking couldn't start, as words for the recruiter's report. A file that fails to load
+ * rejects with a DOM Event rather than an Error, which used to show as "[object Event]".
+ */
+export function describeTrackingError(error) {
+  if (error && typeof error === "object" && !(error instanceof Error) && typeof error.type === "string") {
+    const src = error.target?.src || error.target?.href || error.target?.currentSrc || "";
+    const file = src ? String(src).replace(/^https?:\/\/[^/]+/, "") : "";
+    return `a camera-tracking file couldn't be loaded${file ? ` (${file})` : ""}: it may be missing on the server (npm run sync:mediapipe) or blocked by the browser`;
+  }
+  const text = String(error?.message || error || "unknown error");
+  return (text === "[object Event]" ? "a camera-tracking file couldn't be loaded" : text).slice(0, 200);
+}

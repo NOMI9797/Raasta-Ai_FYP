@@ -1,3 +1,4 @@
+/* global globalThis */
 import GoogleProvider from "next-auth/providers/google";
 import EmailProvider from "next-auth/providers/email";
 import CredentialsProvider from "next-auth/providers/credentials";
@@ -6,6 +7,30 @@ import { db } from "@/libs/db";
 import { users } from "@/libs/schema";
 import { eq, sql } from "drizzle-orm";
 import config from "@/config";
+
+// The jwt callback runs on every request that reads the session (each API call), and it re-read the
+// user's role, modes and name: one database round trip each time, about 0.3 s to the cloud database.
+// Keep the answer for a short time per user id. Routes that change a user call forgetCachedUsers()
+// (libs/auth-middleware.js), which clears this too. Kept on globalThis: Next dev builds each route as
+// its own module instance, and a clear must reach all of them.
+const CLAIMS_CACHE_MS = 30 * 1000;
+const claimsCache = (globalThis.__raastaClaimsCache ??= new Map()); // user id -> { claims, at }
+
+export function forgetCachedClaims() {
+  claimsCache.clear();
+}
+
+async function userClaims(userId) {
+  const hit = claimsCache.get(userId);
+  if (hit && Date.now() - hit.at < CLAIMS_CACHE_MS) return hit.claims;
+  const [row] = await db
+    .select({ role: users.role, modes: users.modes, name: users.name, hasPassword: sql`${users.password} is not null` })
+    .from(users)
+    .where(eq(users.id, userId));
+  const claims = row || null;
+  claimsCache.set(userId, { claims, at: Date.now() });
+  return claims;
+}
 
 export const authOptions = {
   // Set any random key in .env.local
@@ -70,15 +95,12 @@ export const authOptions = {
   callbacks: {
     jwt: async ({ token }) => {
       if (token.sub) {
-        const result = await db
-          .select({ role: users.role, modes: users.modes, name: users.name, hasPassword: sql`${users.password} is not null` })
-          .from(users)
-          .where(eq(users.id, token.sub));
-        token.role = result[0]?.role ?? "sales_operator";
-        token.modes = Array.isArray(result[0]?.modes) ? result[0].modes : [];
+        const row = await userClaims(token.sub);
+        token.role = row?.role ?? "sales_operator";
+        token.modes = Array.isArray(row?.modes) ? row.modes : [];
         // Re-read so a name changed in Settings shows up without signing in again
-        if (result[0]?.name) token.name = result[0].name;
-        token.hasPassword = Boolean(result[0]?.hasPassword);
+        if (row?.name) token.name = row.name;
+        token.hasPassword = Boolean(row?.hasPassword);
       }
       return token;
     },

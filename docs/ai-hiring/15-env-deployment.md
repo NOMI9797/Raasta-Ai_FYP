@@ -34,14 +34,15 @@ Add these to `.env.local` (dev) and the deployment environment. Also create `.en
 | `STORAGE_DRIVER` | web, worker, ai-engine | `local` | `s3` in prod |
 | `STORAGE_LOCAL_DIR` | web, worker, ai-engine | `./.storage` | must be the **same folder** for all processes in dev (gitignored) |
 | `STORAGE_SIGNING_SECRET` | web | 32+ random bytes | signs short-lived `/api/files/<token>` download links (local driver) |
-| `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | storage | – | `S3_ENDPOINT` for R2/MinIO |
+| `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | storage | – | `S3_ENDPOINT` for R2, Backblaze B2 or MinIO (B2: region and endpoint from the bucket page, e.g. `eu-central-003`, `https://s3.eu-central-003.backblazeb2.com`; set the bucket lifecycle to keep only the last version so deleted recordings free space) |
+| `RECORDING_RETENTION_DAYS` | worker, web | `90` | interview recordings are deleted this many days after the interview ended; `0` keeps them (docs/ai-hiring/21 §10) |
 | `HIRING_WORKER_CONCURRENCY` | worker | `3` | |
 | `WORKER_ID` | worker | hostname | consumer name |
 | `MAILGUN_API_KEY` | web, worker | – | Mailgun private API key. Needed with `MAILGUN_DOMAIN` to send real email (08) |
 | `MAILGUN_DOMAIN` | web, worker | – | the sending domain as Mailgun lists it (`mg.example.com`, or `sandbox….mailgun.org`: authorized recipients only) |
 | `MAILGUN_REGION`, `MAILGUN_API_URL` | web, worker | `us` | `eu` for a domain created in the EU region; the URL overrides both |
 | `MAILGUN_FROM`, `MAILGUN_REPLY_TO` | web, worker | `Raasta-AI <noreply@MAILGUN_DOMAIN>` | sender and default reply address |
-| `EMAIL_OUTBOX` | web, worker | – | `local` writes emails to `.storage/outbox` when there is no Mailgun key, even in production (`npm run serve` sets it) |
+| `SMTP_SERVER`, `SMTP_PORT`, `SENDER_EMAIL`, `SENDER_PASSWORD` | web, worker | port `587` | SMTP for candidate emails when Mailgun isn't set or fails (and for sales emails). Gmail: `smtp.gmail.com` and an app password. Without any email service, invites are saved under `outbox/` in storage for the recruiter to download (08) |
 | `DEV_WARMUP`, `QUERY_DEVTOOLS` | `npm run dev` | – | `false` turns off the screen warm-up; `true` shows the React Query panel (see 21) |
 | `PUBLISH_DAILY_CAP_<PLATFORM>`, `PUBLISH_MIN_GAP_MINUTES_<PLATFORM>` | web, worker | LinkedIn 3 / 10, Rozee.pk 5 / 5, Indeed 3 / 10 | `<PLATFORM>` is `LINKEDIN`, `ROZEE` or `INDEED`; automatic posts per account per 24 hours, and the pause between two (see 19) |
 | `INDEED_AUTO_POST` | web, worker | – | `true` would offer posting to Indeed in the background (a saved session, nobody watching). Nothing is built behind it: Indeed is posted with the posting engine or Copy and open (see 19, sections 5b and 5f) |
@@ -59,7 +60,7 @@ Add these to `.env.local` (dev) and the deployment environment. Also create `.en
 | `MODEL_CACHE_DIR` | ai-engine | `/models` | |
 | `FACE_ANALYSIS_ENABLED` | ai-engine | `false` | needs TensorFlow + weights |
 
-**ffmpeg** must be installed on the machine that runs the hiring worker (`winget install Gyan.FFmpeg`, `brew install ffmpeg`, `apt install ffmpeg`); `ffmpeg -version` should work in the terminal that starts the app. **Camera tracking** needs its browser runtime copied under `public/mediapipe/` once: `npm run sync:mediapipe` (copies the WebAssembly runtime from `node_modules` and the face model from `services/ai-engine/.models/` or downloads it once, about 4 MB). Both are git-ignored.
+**ffmpeg** must be installed on the machine that runs the hiring worker (`winget install Gyan.FFmpeg`, `brew install ffmpeg`, `apt install ffmpeg`); `ffmpeg -version` should work in the terminal that starts the app. **Camera tracking** needs its browser runtime copied under `public/mediapipe/` once: `npm run sync:mediapipe` (copies the WebAssembly runtime from `node_modules` and the face model from `services/ai-engine/.models/` or downloads it once, about 4 MB). Both are git-ignored. The web server does the copy itself at startup when the model is already on the machine (`libs/system/mediapipe-files.js`, called from `instrumentation-node.js`) and logs `[camera tracking] not available` when it can't; without these files every interview has an empty Behaviour tab.
 
 Generate secrets: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
 
@@ -94,7 +95,7 @@ cd services/ai-engine && python -m venv .venv && source .venv/bin/activate \
 ```
 Microphone access needs a secure context. `http://localhost` is allowed; any other host needs HTTPS.
 
-`npm run dev` compiles every screen the first time it is opened, which is slow on a laptop. To use or demo the product, run `npm run serve` instead (a production build on the same port, see 21). It keeps `SERVICE_CONTROL=true` and `EMAIL_OUTBOX=local` unless you set them.
+`npm run dev` compiles every screen the first time it is opened, which is slow on a laptop. To use or demo the product, run `npm run serve` instead (a production build on the same port, see 21). It keeps `SERVICE_CONTROL=true` unless you set it.
 
 ## The hiring worker starts with the web server
 
@@ -139,7 +140,7 @@ volumes: { models: {}, redis: {} }
 ```
 - `Dockerfile.web`: Node 20, `npm ci`, `npm run build`, `npm start -- -p 8085`. Skip the Playwright `postinstall` (`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`) unless the web container runs LinkedIn automation.
 - `Dockerfile.node`: Node 20 slim, `npm ci --omit=dev` (keep `tsx`), copy `libs/`, `services/`, `workers/`, `config.js`.
-- Postgres stays managed (existing `DATABASE_URL`); use S3 or R2 for storage in production.
+- Postgres stays managed (existing `DATABASE_URL`); use S3, R2 or Backblaze B2 for storage in production. To move existing files from local storage, fill in the `S3_*` settings, run `npm run storage:copy` (skips files already there, deletes nothing locally; `-- --dry` lists only), then set `STORAGE_DRIVER=s3` and restart the web app, worker and AI engine.
 
 ### Nginx (`nginx/raasta.conf`)
 ```nginx
@@ -170,4 +171,4 @@ server { listen 80; return 301 https://$host$request_uri; }
 - Health: `web /api/test-db`, `engine /health`, `ai-engine /health`.
 - Logs: JSON lines with `service`, `level`, `interviewId`/`candidateId` (no PII).
 - Backups: Postgres (managed) + storage bucket versioning.
-- Data retention: add a recruiter "Delete recording" action, and document deleting recordings after N days (configurable, default 90) in the privacy notice.
+- Data retention: recruiters can delete a recording, and the worker deletes recordings `RECORDING_RETENTION_DAYS` (default 90) after the interview (docs/ai-hiring/21 §10). State the period in the privacy notice.

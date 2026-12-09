@@ -235,8 +235,12 @@ export function composerHandoffUrl(platform, text) {
   return spec.composerUrl;
 }
 
-/** Public apply link for a job. The configured app URL wins; the request origin is only the fallback for local use. */
-export function jobApplyUrl(jobId, fallbackOrigin = "") {
+/**
+ * Public apply link for a job. The configured app URL wins; the request origin is only the fallback for local use.
+ * With a platform the link says where applicants came from (?src=linkedin), for the source chart in Analytics.
+ */
+export function jobApplyUrl(jobId, fallbackOrigin = "", platform = null) {
   const base = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || fallbackOrigin || "http://localhost:8085";
-  return `${base.replace(/\/$/, "")}/apply/${jobId}`;
+  const source = platform ? `?src=${encodeURIComponent(String(platform).toLowerCase())}` : "";
+  return `${base.replace(/\/$/, "")}/apply/${jobId}${source}`;
 }

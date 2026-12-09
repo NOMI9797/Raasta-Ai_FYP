@@ -26,7 +26,7 @@ function statusChoices(status) {
 
 // Sample rows to preview the table while there are no real candidates.
 // Set SAMPLE_CANDIDATES to false (or delete this block) to show the real candidates again.
-const SAMPLE_CANDIDATES = true;
+const SAMPLE_CANDIDATES = false;
 
 function SampleBadge() {
   return <span className="badge badge-sm border-warning/30 bg-warning/10 font-semibold text-warning">Sample data</span>;

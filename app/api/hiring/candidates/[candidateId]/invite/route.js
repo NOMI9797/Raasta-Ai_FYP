@@ -31,8 +31,9 @@ export const POST = withAuth(async (request, { params, user }) => {
     if (result.skipped) {
       return NextResponse.json({ success: true, skipped: result.skipped, interviewId: result.interviewId || null });
     }
-    // The link itself is never returned: it only goes to the candidate's email
-    return NextResponse.json({ success: true, interviewId: result.interviewId, expiresAt: result.expiresAt });
+    // The link itself is never returned: it goes to the candidate's email, or (emailed: false, no email
+    // service set up) into a saved copy the recruiter downloads from /interviews/[id]/invite-file
+    return NextResponse.json({ success: true, interviewId: result.interviewId, expiresAt: result.expiresAt, emailed: result.emailed !== false });
   } catch (error) {
     if (error instanceof InviteError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
