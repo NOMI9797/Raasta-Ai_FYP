@@ -4,6 +4,7 @@ import { authOptions } from "@/libs/next-auth";
 import { db } from "@/libs/db";
 import { users } from "@/libs/schema";
 import { eq } from "drizzle-orm";
+import { forgetCachedUsers } from "@/libs/auth-middleware";
 
 const ALLOWED_MODES = ["recruiter", "sales"];
 
@@ -46,5 +47,6 @@ export async function POST(request) {
     .update(users)
     .set({ modes, updatedAt: new Date() })
     .where(eq(users.id, session.user.id));
+  forgetCachedUsers();
   return NextResponse.json({ success: true, modes });
 }

@@ -5,6 +5,10 @@ import toast from "react-hot-toast";
 import { useDialog } from "@/components/ui/DialogProvider";
 import { Download, Film, Loader2, Trash2 } from "lucide-react";
 import { formatClock } from "../../../components/format";
+import { CONTROL, CONTROL_OFF, SURFACE } from "@/components/ui/dashboard";
+
+const LABEL = "text-[11px] font-semibold uppercase tracking-wide text-base-content/70";
+const ICON_TILE = "mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/[0.08] text-primary";
 
 /**
  * Audio/video player with a marker for every question. `seek` ({ ms, nonce }) jumps the player,
@@ -66,10 +70,23 @@ export default function RecordingTab({ detail, seek, onChanged }) {
 
   if (recording.deleted) {
     return (
-      <div className="bg-base-100 border border-dashed border-base-300 rounded-xl p-8 text-center">
-        <Trash2 className="mx-auto mb-2 text-base-content/30" size={24} />
-        <p className="font-semibold">The recording was deleted</p>
-        <p className="text-sm text-base-content/60 mt-1">Scores, the transcript and the analysis are still available.</p>
+      <div className={`${SURFACE} p-8 text-center`}>
+        <span className={ICON_TILE}>
+          <Trash2 size={20} />
+        </span>
+        <p className="font-bold">The recording was deleted</p>
+        <p className="mt-1 text-sm text-base-content/70">Scores, the transcript and the analysis are still available.</p>
+      </div>
+    );
+  }
+
+  if (!src && recording.refreshingLinks) {
+    return (
+      <div className={`${SURFACE} p-8 text-center`}>
+        <span className={ICON_TILE}>
+          <Loader2 className="animate-spin" size={20} />
+        </span>
+        <p className="font-bold">Getting a fresh link to the recording</p>
       </div>
     );
   }
@@ -80,12 +97,14 @@ export default function RecordingTab({ detail, seek, onChanged }) {
     const received = (recording.parts?.audio || 0) + (recording.parts?.video || 0);
     const failed = recording.status === "failed";
     return (
-      <div className="bg-base-100 border border-dashed border-base-300 rounded-xl p-8 text-center">
-        {waiting && interview.status === "completed" ? <Loader2 className="mx-auto mb-2 animate-spin text-primary" size={22} /> : <Film className="mx-auto mb-2 text-base-content/30" size={24} />}
-        <p className="font-semibold">
+      <div className={`${SURFACE} p-8 text-center`}>
+        <span className={ICON_TILE}>
+          {waiting && interview.status === "completed" ? <Loader2 className="animate-spin" size={20} /> : <Film size={20} />}
+        </span>
+        <p className="font-bold">
           {failed && received > 0 ? "The recording was received but couldn't be put together" : failed ? "No recording was received" : waiting ? "No recording available yet" : "No recording available"}
         </p>
-        <p className="text-sm text-base-content/60 mt-1">
+        <p className="mt-1 text-sm text-base-content/70">
           {failed && received > 0
             ? `The candidate's browser uploaded ${received} parts, and they are still stored. Press Re-analyse above to try again.`
             : waiting
@@ -93,7 +112,7 @@ export default function RecordingTab({ detail, seek, onChanged }) {
               : "The candidate's browser didn't upload any audio or video."}
         </p>
         {failed && recording.problem && (
-          <p className="text-xs text-error mt-3 max-w-xl mx-auto break-words">{recording.problem}</p>
+          <p className="mx-auto mt-4 max-w-xl break-words rounded-xl border border-error/30 bg-error/10 p-3 text-left text-sm text-error">{recording.problem}</p>
         )}
       </div>
     );
@@ -113,7 +132,8 @@ export default function RecordingTab({ detail, seek, onChanged }) {
     });
 
   return (
-    <div className="space-y-4 max-w-3xl">
+    <div className={`${SURFACE} max-w-4xl space-y-5 p-5`}>
+      <p className={LABEL}>{hasVideo ? "Video recording" : "Audio recording"}</p>
       {hasVideo ? (
         <video
           ref={mediaRef}
@@ -121,7 +141,7 @@ export default function RecordingTab({ detail, seek, onChanged }) {
           src={src}
           controls
           preload="metadata"
-          className="w-full rounded-lg bg-black max-h-[28rem]"
+          className="max-h-[28rem] w-full rounded-xl bg-black"
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
         />
       ) : (
@@ -138,15 +158,15 @@ export default function RecordingTab({ detail, seek, onChanged }) {
 
       {markers.length > 0 && total ? (
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-base-content/50 mb-1">Questions on the timeline</p>
-          <div className="relative h-8 bg-base-200 rounded-lg border border-base-300">
+          <p className={`${LABEL} mb-2`}>Questions on the timeline</p>
+          <div className="relative h-9 rounded-xl border border-base-300 bg-base-200/40 [[data-theme=reachly-dark]_&]:bg-base-300/20">
             {markers.map((m) => (
               <button
                 key={m.id}
                 type="button"
                 title={`${m.label} · ${formatClock(m.ms / 1000)} · ${m.text}`}
                 aria-label={`${m.label} at ${formatClock(m.ms / 1000)}`}
-                className={`absolute top-1 -translate-x-1/2 rounded px-1 text-[10px] font-semibold ${m.follow ? "bg-secondary text-secondary-content h-4 top-2" : "bg-primary text-primary-content h-6"} hover:brightness-110`}
+                className={`absolute -translate-x-1/2 rounded-md px-1.5 text-[10px] font-semibold transition hover:brightness-110 ${m.follow ? "top-2.5 h-4 bg-primary/20 text-primary" : "top-1.5 h-6 bg-primary text-primary-content"}`}
                 style={{ left: `${Math.min(98, Math.max(2, (m.ms / 1000 / total) * 100))}%` }}
                 onClick={() => jump(m.ms)}
               >
@@ -154,26 +174,30 @@ export default function RecordingTab({ detail, seek, onChanged }) {
               </button>
             ))}
           </div>
-          <p className="text-[11px] text-base-content/50 mt-1">Q = question, F = follow-up. Select one to jump there.</p>
+          <p className="mt-1.5 text-xs text-base-content/70">Q = question, F = follow-up. Select one to jump there.</p>
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 border-t border-base-300 pt-4">
         {recording.audioUrl && (
-          <a href={recording.audioUrl} className="btn btn-outline btn-sm gap-1" download>
+          <a href={recording.audioUrl} className={`${CONTROL} ${CONTROL_OFF}`} download>
             <Download size={14} /> Audio
           </a>
         )}
         {recording.videoUrl && (
-          <a href={recording.videoUrl} className="btn btn-outline btn-sm gap-1" download>
+          <a href={recording.videoUrl} className={`${CONTROL} ${CONTROL_OFF}`} download>
             <Download size={14} /> Video
           </a>
         )}
-        <button className="btn btn-ghost btn-sm text-error gap-1 ml-auto" onClick={handleDelete} disabled={deleting}>
+        <button
+          className={`${CONTROL} ml-auto border-error/30 text-error hover:border-error/50 hover:bg-error/10 disabled:opacity-50`}
+          onClick={handleDelete}
+          disabled={deleting}
+        >
           {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} Delete recording
         </button>
       </div>
-      <p className="text-xs text-base-content/50">
+      <p className="text-xs text-base-content/70">
         Links work for {Math.round(recording.expiresInSec / 60)} minutes. Reload the page for fresh ones. Candidates agreed to the recording before the interview.
       </p>
     </div>

@@ -4,13 +4,13 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import { Settings2, ChevronDown, AlertTriangle, Loader2, Clock } from "lucide-react";
 import { getHiringConfig } from "@/libs/hiring/config";
-import {
-  INTERVIEW_LENGTH_PRESETS,
-  MAX_INTERVIEW_MINUTES,
-  MIN_INTERVIEW_MINUTES,
-  clampMinutes,
-  questionsThatFit,
-} from "@/libs/interview/time-plan";
+import { CONTROL, CONTROL_OFF, CONTROL_ON } from "@/components/ui/dashboard";
+
+// Number fields: the same height, border and focus as the dashboard's search and filter controls
+const FIELD =
+  "h-9 w-full rounded-lg border border-base-300 bg-base-100 px-3 text-sm tabular-nums outline-none transition-colors focus:border-primary/50 [[data-theme=reachly-dark]_&]:bg-base-200";
+const GROUP_TITLE = "text-[11px] font-semibold uppercase tracking-wide text-base-content/60";
+import { INTERVIEW_LENGTH_PRESETS, MAX_INTERVIEW_MINUTES, MIN_INTERVIEW_MINUTES, clampMinutes, questionsThatFit } from "@/libs/interview/time-plan";
 
 const WEIGHT_LABELS = { resume: "Resume fit", interview: "Interview", communication: "Communication" };
 
@@ -46,9 +46,8 @@ function rebalance(percents, changedKey, value) {
   const othersTotal = others.reduce((sum, k) => sum + percents[k], 0);
   const next = { ...percents, [changedKey]: value };
   others.forEach((k, i) => {
-    next[k] = othersTotal > 0
-      ? Math.round((percents[k] / othersTotal) * remaining)
-      : Math.round(remaining / others.length) + (i === 0 ? remaining % others.length : 0);
+    next[k] =
+      othersTotal > 0 ? Math.round((percents[k] / othersTotal) * remaining) : Math.round(remaining / others.length) + (i === 0 ? remaining % others.length : 0);
   });
   const drift = 100 - Object.values(next).reduce((a, b) => a + b, 0);
   next[others[0]] += drift;
@@ -71,7 +70,8 @@ function lengthSummary(minutes, pool) {
   ];
   // The pool holds at most 15; a pool one short of what fits is close enough not to mention
   const roomFor = Math.min(fit, 15);
-  if (roomFor - pool >= 2) parts.push(`This length has room for more: raise the question pool to ${roomFor} to use the time on new questions, not only follow-ups.`);
+  if (roomFor - pool >= 2)
+    parts.push(`This length has room for more: raise the question pool to ${roomFor} to use the time on new questions, not only follow-ups.`);
   return parts.join(" ");
 }
 
@@ -95,9 +95,7 @@ export default function JobHiringSettings({ job, onSaved }) {
     try {
       const hiringConfig = {
         ...form,
-        finalWeights: Object.fromEntries(
-          Object.entries(form.finalWeights).map(([k, v]) => [k, v / 100])
-        ),
+        finalWeights: Object.fromEntries(Object.entries(form.finalWeights).map(([k, v]) => [k, v / 100])),
       };
       const res = await fetch(`/api/hiring/jobs/${job.id}`, {
         method: "PATCH",
@@ -120,28 +118,34 @@ export default function JobHiringSettings({ job, onSaved }) {
   };
 
   return (
-    <div className="bg-base-100 rounded-xl border border-base-300 shadow-sm">
+    <div className="rounded-2xl border border-base-300 bg-base-100 shadow-[0_1px_2px_rgba(16,24,40,0.04)] [[data-theme=reachly-dark]_&]:bg-base-200">
       <button
-        className="w-full flex items-center gap-2 p-4 text-left"
+        className="flex w-full items-center gap-3 rounded-2xl px-5 py-4 text-left transition-colors hover:bg-base-200/40"
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        <Settings2 className="h-5 w-5 text-primary" />
-        <div className="flex-1">
-          <p className="font-medium text-sm">Hiring automation</p>
-          <p className="text-xs text-base-content/60">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/[0.08] text-primary">
+          <Settings2 className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-bold tracking-tight">Hiring automation</p>
+          <p className="mt-0.5 text-xs text-base-content/70">
             Min fit {form.minFitScore} · {form.maxShortlist == null ? "no shortlist cap" : `top ${form.maxShortlist}`}
             {" · "}interview up to {clampMinutes(form.interviewMaxMinutes)} min
             {" · "}auto-screen {form.autoScreen ? "on" : "off"} · auto-invite {form.autoInvite ? "on" : "off"}
           </p>
         </div>
-        <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`h-4 w-4 shrink-0 text-base-content/60 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
 
       {open && (
-        <div className="border-t border-base-300 p-4 space-y-5">
-          <div className="grid sm:grid-cols-2 gap-3">
+        <div className="space-y-6 border-t border-base-300 p-5">
+          <div className="grid gap-3 sm:grid-cols-2">
             {TOGGLES.map(({ key, label, hint }) => (
-              <label key={key} className="flex items-start gap-3 cursor-pointer">
+              <label
+                key={key}
+                className="flex cursor-pointer items-start gap-3 rounded-xl border border-base-300 p-3 transition-colors hover:border-primary/30"
+              >
                 <input
                   type="checkbox"
                   className={`toggle toggle-sm mt-0.5 ${key === "autoFinalize" ? "toggle-warning" : "toggle-primary"}`}
@@ -149,88 +153,88 @@ export default function JobHiringSettings({ job, onSaved }) {
                   onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.checked }))}
                 />
                 <span>
-                  <span className="text-sm font-medium block">{label}</span>
-                  <span className="text-xs text-base-content/60">{hint}</span>
+                  <span className="block text-sm font-semibold">{label}</span>
+                  <span className="text-xs text-base-content/70">{hint}</span>
                 </span>
               </label>
             ))}
           </div>
 
           {form.autoFinalize && (
-            <div className="alert alert-warning py-2 text-sm">
-              <AlertTriangle className="h-4 w-4" />
+            <div role="alert" className="flex items-center gap-2.5 rounded-xl border border-warning/40 bg-warning/10 px-4 py-2.5 text-sm text-base-content">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
               <span>Candidates will be rejected without your review.</span>
             </div>
           )}
 
-          <div className="rounded-lg border border-base-300 bg-base-100 p-3 space-y-2">
+          <div className="space-y-3 rounded-xl border border-base-300 bg-base-200/40 p-4 [[data-theme=reachly-dark]_&]:bg-base-300/20">
             <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-primary" />
-              <p className="text-sm font-medium">Interview length</p>
+              <Clock className="h-4 w-4 text-primary" aria-hidden="true" />
+              <p className="text-sm font-bold tracking-tight">Interview length</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {INTERVIEW_LENGTH_PRESETS.map((m) => (
                 <button
                   key={m}
                   type="button"
-                  className={`btn btn-xs ${Number(form.interviewMaxMinutes) === m ? "btn-primary" : "btn-outline"}`}
+                  className={`${CONTROL} h-8 px-3 ${Number(form.interviewMaxMinutes) === m ? CONTROL_ON : CONTROL_OFF}`}
                   onClick={() => setForm((f) => ({ ...f, interviewMaxMinutes: m }))}
                 >
                   {m} min
                 </button>
               ))}
-              <label className="flex items-center gap-1 text-xs ml-1">
-                <span className="text-base-content/60">Custom</span>
+              <label className="ml-1 flex items-center gap-1.5 text-xs">
+                <span className="font-semibold text-base-content/70">Custom</span>
                 <input
                   type="number"
-                  className="input input-bordered input-xs w-20"
+                  className={`${FIELD} h-8 w-20`}
                   min={MIN_INTERVIEW_MINUTES}
                   max={MAX_INTERVIEW_MINUTES}
                   value={form.interviewMaxMinutes ?? ""}
                   onChange={(e) => setNumber("interviewMaxMinutes", e.target.value)}
                   aria-label="Interview length in minutes"
                 />
-                <span className="text-base-content/60">min ({MIN_INTERVIEW_MINUTES}–{MAX_INTERVIEW_MINUTES})</span>
+                <span className="text-base-content/70">
+                  min ({MIN_INTERVIEW_MINUTES}–{MAX_INTERVIEW_MINUTES})
+                </span>
               </label>
             </div>
             <p className="text-xs text-base-content/70">{lengthSummary(form.interviewMaxMinutes, Number(form.questionCount) || 0)}</p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             {NUMBER_FIELDS.map(({ key, label, min, max, hint, optional }) => (
-              <label key={key} className="form-control">
-                <span className="label-text text-xs mb-1">{label}</span>
+              <label key={key} className="flex flex-col">
+                <span className="mb-1.5 text-xs font-semibold text-base-content/80">{label}</span>
                 <input
                   type="number"
-                  className="input input-bordered input-sm"
+                  className={FIELD}
                   min={min}
                   max={max}
                   value={form[key] ?? ""}
                   placeholder={optional ? "No cap" : ""}
                   onChange={(e) => setNumber(key, e.target.value, optional)}
                 />
-                {hint && <span className="label-text-alt text-base-content/50 mt-0.5">{hint}</span>}
+                {hint && <span className="mt-1 text-xs text-base-content/60">{hint}</span>}
               </label>
             ))}
           </div>
 
           <div>
-            <p className="text-xs font-medium mb-2">Final score weights</p>
-            <div className="space-y-2">
+            <p className={`${GROUP_TITLE} mb-3`}>Final score weights</p>
+            <div className="space-y-2.5">
               {Object.entries(WEIGHT_LABELS).map(([key, label]) => (
                 <div key={key} className="flex items-center gap-3">
-                  <span className="text-xs w-28">{label}</span>
+                  <span className="w-28 text-sm text-base-content/80">{label}</span>
                   <input
                     type="range"
                     min={0}
                     max={100}
                     className="range range-xs range-primary flex-1"
                     value={form.finalWeights[key]}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, finalWeights: rebalance(f.finalWeights, key, Number(e.target.value)) }))
-                    }
+                    onChange={(e) => setForm((f) => ({ ...f, finalWeights: rebalance(f.finalWeights, key, Number(e.target.value)) }))}
                   />
-                  <span className="text-xs w-10 text-right font-mono">{form.finalWeights[key]}%</span>
+                  <span className="w-12 text-right text-sm font-semibold tabular-nums">{form.finalWeights[key]}%</span>
                 </div>
               ))}
             </div>
@@ -238,16 +242,18 @@ export default function JobHiringSettings({ job, onSaved }) {
 
           {errors.length > 0 && (
             <ul className="text-xs text-error list-disc list-inside">
-              {errors.map((e) => <li key={e}>{e}</li>)}
+              {errors.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
             </ul>
           )}
 
-          <div className="flex justify-end gap-2">
-            <button className="btn btn-ghost btn-sm" onClick={() => setForm(toForm(job))} disabled={saving}>
+          <div className="flex justify-end gap-2 border-t border-base-300 pt-4">
+            <button className={`${CONTROL} ${CONTROL_OFF} disabled:opacity-50`} onClick={() => setForm(toForm(job))} disabled={saving}>
               Reset
             </button>
-            <button className="btn btn-primary btn-sm gap-1" onClick={save} disabled={saving}>
-              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Save settings
+            <button className={`${CONTROL} ${CONTROL_ON} disabled:opacity-60`} onClick={save} disabled={saving}>
+              {saving && <Loader2 className="h-4 w-4 animate-spin" />} Save settings
             </button>
           </div>
         </div>

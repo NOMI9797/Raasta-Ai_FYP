@@ -76,7 +76,7 @@ export default function NotificationBell() {
   return (
     <div className="relative" ref={containerRef}>
       <button
-        className="btn btn-ghost btn-sm btn-circle relative"
+        className="relative h-9 w-9 inline-flex items-center justify-center rounded-lg text-base-content/70 hover:bg-base-300/70 hover:text-base-content transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
         onClick={() => setOpen((o) => !o)}
         aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
         aria-haspopup="true"
@@ -84,7 +84,7 @@ export default function NotificationBell() {
       >
         <Bell className="h-4 w-4" />
         {unread > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-error text-error-content text-[10px] font-bold flex items-center justify-center">
+          <span className="absolute top-0.5 right-0.5 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-error text-error-content text-[10px] font-bold flex items-center justify-center">
             {unread > 9 ? "9+" : unread}
           </span>
         )}

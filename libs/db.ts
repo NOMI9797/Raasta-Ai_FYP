@@ -18,7 +18,11 @@ const client =
     // Managed Postgres needs SSL; set DATABASE_SSL=false for a local database
     ssl: process.env.DATABASE_SSL === 'false' ? false : 'require',
     max: 10,
-    idle_timeout: 20, // seconds; release idle connections instead of holding them forever
+    // Opening a connection to a cloud database costs about 2 s (TLS and the database's own start-up), a query on
+    // an open one about 0.1 s. Closing idle connections after 20 s made most clicks pay that 2 s again, so keep
+    // them for 10 minutes (DB_IDLE_TIMEOUT, seconds) and renew each one every 30 minutes (docs/ai-hiring/21 §8).
+    idle_timeout: Number(process.env.DB_IDLE_TIMEOUT) || 600,
+    max_lifetime: 60 * 30,
     // Drizzle reads `timestamp` columns as UTC, so the session must write them as UTC too. On a
     // database set to local time (e.g. Asia/Karachi) every defaultNow() value was stored hours
     // ahead and read back in the future ("just now" for ever, wrong ordering against JS dates).
@@ -29,6 +33,19 @@ if (process.env.NODE_ENV !== 'production') globalForDb.pgClient = client;
 
 // Create the database instance
 export const db = drizzle(client, { schema });
+
+/**
+ * Opens a few connections ahead of the first requests (called once when the server starts), so the first
+ * screens don't each wait for a new connection. Errors are ignored: a real request reports them.
+ */
+export async function warmDatabase(connections = 3) {
+  try {
+    await Promise.all(Array.from({ length: connections }, () => client`SELECT 1`));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 // Test the database connection
 export async function testConnection() {

@@ -28,6 +28,7 @@ Never use real candidates' resumes or recordings in the repo.
 | `session-manager.test.js` | engine attach / duplicate / close codes, audio frame limits, `answer_done` flushes STT, disconnect → resume window → abandon, restart resume, shutdown |
 | `final-evaluator.test.js` | communication score formula, missing components → renormalised, final score, `needs_review` guard, autoFinalize on/off |
 | `job-workspace.test.js` | the job workspace (`npm run test:hiring:workspace`, 19): funnel and work waiting per step, the Next line in pipeline order, tab badges, `jobHref` / old-address tabs, the timeline (agent actions matched to their records, approved by you, pending requests, applications grouped), and (database) header and timeline for a throw-away job |
+| `client-cache.test.js` | the recruiter screens' browser cache (21 §8): shared keys (list and detail share one entry), which data each change marks out of date (jobs, candidates, interviews, decisions, unknown → all), only `hiring` keys touched, `getJson` errors with status; the interview page's recording links (kept across refreshes, replaced after 10 minutes, hidden while old ones are refreshed, applied by the cache on each refresh) |
 
 ### `session-engine.test.js` scenarios (fake timers, fake deps)
 Fake deps: `llm` returns scripted JSON, `tts` returns a tiny buffer, `repo` records calls in memory, `send` collects messages, `now` is controllable.
@@ -62,6 +63,18 @@ Fake deps: `llm` returns scripted JSON, `tts` returns a tiny buffer, `repo` reco
   Resume); "Published" next to "Not published yet" for a job live only on the apply page; the job's title shown twice
   in request cards; apply-form applicants listed as "through LinkedIn" (the column's default); completed agent actions
   worded as requests. The test job, its run, notifications, resumes and outbox email were deleted afterwards.
+
+- **Speed and caching, in the browser (9 Dec 2026, `main`):** `npm run perf:navigation`
+  (`tests/hiring/perf/measure-navigation.js`, reads only) signs in and goes Jobs → Candidates → Interviews → Jobs →
+  Candidates → Jobs, then times the main APIs 3 times each. Before: revisits showed a spinner and asked again, APIs 1.8 to
+  7.7 s. After: revisits 56 to 144 ms with no request, APIs 0.5 to 1.5 s (numbers in 21 §8).
+  Interview page on the cache: an unknown interview made one request (no retries on 404) and showed "Couldn't open this
+  interview"; a sample interview still opened from the Interviews list. Found and fixed: sample rows on the Interviews list
+  built their link from `window` while rendering (hydration warning); sample interviews (list and page) were drawn on the
+  server too, with times from the clock and dates in the server's language ("Dec 9, 08:10 AM" against "9 Dec, 08:11":
+  "Text content does not match server-rendered HTML"), now drawn in the browser only. Checked with no hydration warning:
+  Interviews, a sample interview, Candidates, a candidate, Decisions, a decision, Home, a job's steps. There were no real
+  interviews in the development database, so the revisit of a real interview wasn't timed in the browser.
 
 ## 4. End-to-end demo script (for evaluation day)
 1. Log in as a recruiter → create the job "DevOps Engineer" → generate the post → (skip publishing) → open the Hiring automation card: minFitScore 70, maxShortlist 3, autoInvite on, autoFinalize off.

@@ -35,16 +35,23 @@ export default function Sidebar({ collapsed, onToggle, activeSection = "" }) {
         <div className="fixed inset-0 bg-black/30 z-40 md:hidden" onClick={onToggle} aria-hidden="true" />
       )}
       <aside
-        className={`bg-base-200 border-r border-base-300 transition-[width] duration-200 flex flex-col fixed left-0 top-0 h-screen z-50 ${
-          collapsed ? "w-16" : "w-64"
+        className={`bg-sidebar border-r border-sidebar-border transition-[width] duration-200 flex flex-col fixed left-0 top-0 h-screen z-50 ${
+          collapsed ? "w-[72px]" : "w-[256px]"
         }`}
       >
         {/* Brand */}
-        <div className={`h-16 flex items-center border-b border-base-300 ${collapsed ? "justify-center" : "justify-between px-4"}`}>
+        <div className={`h-16 flex items-center border-b border-sidebar-border ${collapsed ? "justify-center" : "justify-between px-5"}`}>
           {collapsed ? (
-            <Link href="/dashboard/home" aria-label="Raasta-AI home">
+            // Collapsed: the logo opens the sidebar again (Home stays in the menu below)
+            <button
+              type="button"
+              onClick={onToggle}
+              className="rounded-lg transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              aria-label="Expand sidebar"
+              title="Expand sidebar"
+            >
               <LogoMark size={30} />
-            </Link>
+            </button>
           ) : (
             <>
               <Link href="/dashboard/home" aria-label="Raasta-AI home" className="rounded-lg focus-visible:outline-primary">
@@ -52,37 +59,37 @@ export default function Sidebar({ collapsed, onToggle, activeSection = "" }) {
               </Link>
               <button
                 onClick={onToggle}
-                className="btn btn-ghost btn-sm btn-square text-base-content/60"
+                className="h-9 w-9 inline-flex items-center justify-center rounded-[10px] text-sidebar-icon hover:bg-sidebar-hover hover:text-sidebar-text transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                 aria-label="Collapse sidebar"
                 title="Collapse sidebar"
               >
-                <PanelLeftClose className="h-4 w-4" />
+                <PanelLeftClose className="h-5 w-5" />
               </button>
             </>
           )}
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto min-h-0 px-2 py-3" aria-label="Main">
+        <nav className="flex-1 overflow-y-auto min-h-0 px-3 py-4" aria-label="Main">
           {/* Until the session is known, quiet placeholders instead of a half menu that then jumps */}
           {sessionStatus === "loading" && (
-            <div className="space-y-2 px-1" aria-hidden="true">
+            <div className="space-y-1" aria-hidden="true">
               {Array.from({ length: 9 }).map((_, i) => (
-                <div key={i} className={`h-8 rounded-lg bg-base-300/50 animate-pulse ${collapsed ? "mx-auto w-8" : ""}`} />
+                <div key={i} className={`h-11 rounded-[10px] bg-sidebar-hover animate-pulse ${collapsed ? "mx-auto w-11" : ""}`} />
               ))}
             </div>
           )}
           {sessionStatus !== "loading" && sections.map((section, idx) => (
-            <div key={section.key} className={idx > 0 ? "mt-4" : ""}>
+            <div key={section.key} className={idx > 0 ? "mt-6" : ""}>
               {section.label &&
                 (collapsed ? (
-                  <div className="mx-3 mb-2 border-t border-base-300" aria-hidden="true" />
+                  <div className="mx-2 mb-3 border-t border-sidebar-border" aria-hidden="true" />
                 ) : (
-                  <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-base-content/60">
+                  <div className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-sidebar-muted">
                     {section.label}
                   </div>
                 ))}
-              <ul className="space-y-0.5">
+              <ul className="space-y-1">
                 {section.items.map((item) => {
                   const Icon = item.icon;
                   const active = isItemActive(item, pathname, activeSection);
@@ -95,19 +102,20 @@ export default function Sidebar({ collapsed, onToggle, activeSection = "" }) {
                         aria-current={active ? "page" : undefined}
                         title={collapsed ? item.label : undefined}
                         onClick={closeOnMobile}
-                        className={`relative flex items-center gap-3 rounded-lg h-9 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
-                          collapsed ? "justify-center px-0" : "px-3"
+                        className={`group relative flex items-center gap-3 rounded-[10px] h-11 text-base transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
+                          collapsed ? "justify-center px-0" : "px-3.5"
                         } ${
                           active
-                            ? "bg-base-100 text-primary font-semibold shadow-sm ring-1 ring-base-300"
-                            : "text-base-content/75 hover:bg-base-300/60 hover:text-base-content"
+                            ? "bg-sidebar-active-bg text-sidebar-active font-semibold"
+                            : "text-sidebar-text font-medium hover:bg-sidebar-hover"
                         }`}
                       >
-                        <Icon className={`h-[18px] w-[18px] flex-shrink-0 ${active ? "text-primary" : ""}`} aria-hidden="true" />
+                        {active && <span className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-sidebar-active" aria-hidden="true" />}
+                        <Icon className={`h-5 w-5 flex-shrink-0 ${active ? "text-sidebar-active" : "text-sidebar-icon"}`} aria-hidden="true" />
                         {!collapsed && <span className="truncate flex-1">{item.label}</span>}
                         {dot && (
                           <span
-                            className={`h-2 w-2 rounded-full ${dot} ${collapsed ? "absolute top-1.5 right-3" : ""}`}
+                            className={`h-2 w-2 rounded-full ${dot} ${collapsed ? "absolute top-2 right-2.5" : ""}`}
                             role="img"
                             aria-label="A program needs attention"
                           />
@@ -122,18 +130,18 @@ export default function Sidebar({ collapsed, onToggle, activeSection = "" }) {
         </nav>
 
         {/* Footer */}
-        <div className={`border-t border-base-300 p-2 ${collapsed ? "flex justify-center" : ""}`}>
+        <div className={`border-t border-sidebar-border px-3 py-3 ${collapsed ? "flex justify-center" : ""}`}>
           {collapsed ? (
             <button
               onClick={onToggle}
-              className="btn btn-ghost btn-sm btn-square text-base-content/60"
+              className="h-11 w-11 inline-flex items-center justify-center rounded-[10px] text-sidebar-icon hover:bg-sidebar-hover hover:text-sidebar-text transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
               aria-label="Expand sidebar"
               title="Expand sidebar"
             >
-              <PanelLeftOpen className="h-4 w-4" />
+              <PanelLeftOpen className="h-5 w-5" />
             </button>
           ) : (
-            <p className="px-3 py-1.5 text-xs text-base-content/60">Hiring &amp; client acquisition, with AI</p>
+            <p className="px-3 py-1.5 text-[13px] text-sidebar-muted">Hiring &amp; client acquisition, with AI</p>
           )}
         </div>
       </aside>

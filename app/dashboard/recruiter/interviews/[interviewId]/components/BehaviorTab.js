@@ -1,7 +1,25 @@
 "use client";
 
-import { AlertTriangle, Eye, Info, Loader2, ScanFace, Users } from "lucide-react";
+import { AlertTriangle, Eye, Loader2, ScanFace, Users } from "lucide-react";
 import { formatClock, formatPercent } from "../../../components/format";
+import { SURFACE } from "@/components/ui/dashboard";
+
+// Dashboard design: white panels, tinted inner tiles, calm notes
+const INSET = "rounded-xl border border-base-300 bg-base-200/40 p-3 [[data-theme=reachly-dark]_&]:bg-base-300/20";
+const LABEL = "text-[11px] font-semibold uppercase tracking-wide text-base-content/70";
+const PANEL_TITLE = "text-[15px] font-bold tracking-tight";
+const MINI_LABEL = "text-xs font-semibold text-base-content/70";
+const MINI_VALUE = "text-sm font-bold tabular-nums";
+
+function Empty({ icon, title, children }) {
+  return (
+    <div className={`${SURFACE} p-8 text-center`}>
+      <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/[0.08] text-primary">{icon}</span>
+      <p className="font-bold">{title}</p>
+      <p className="mx-auto mt-1 max-w-xl text-sm text-base-content/70">{children}</p>
+    </div>
+  );
+}
 
 // Colours for the strips: where the candidate looked, and what the face showed
 const GAZE = {
@@ -22,10 +40,10 @@ const EXPRESSION = {
 
 function Stat({ icon: Icon, label, value, hint }) {
   return (
-    <div className="bg-base-100 border border-base-300 rounded-xl shadow-sm p-3">
-      <p className="text-xs text-base-content/60 flex items-center gap-1.5">{Icon && <Icon size={13} aria-hidden="true" />}{label}</p>
-      <p className="text-xl font-bold tabular-nums mt-0.5">{value ?? "–"}</p>
-      {hint && <p className="text-[11px] text-base-content/50 leading-tight">{hint}</p>}
+    <div className={`${SURFACE} p-4`}>
+      <p className="flex items-center gap-1.5 text-xs font-semibold text-base-content/70">{Icon && <Icon size={13} className="text-primary" aria-hidden="true" />}{label}</p>
+      <p className="mt-1.5 text-2xl font-bold tabular-nums">{value ?? "–"}</p>
+      {hint && <p className="mt-0.5 text-[11px] leading-tight text-base-content/60">{hint}</p>}
     </div>
   );
 }
@@ -39,7 +57,7 @@ function Bars({ items, palette }) {
           <div className="flex-1 h-2.5 bg-base-300/60 rounded-full overflow-hidden" role="presentation">
             <div className={`h-full ${palette[key]?.bar || "bg-primary"}`} style={{ width: `${Math.min(100, Math.max(0, share))}%` }} />
           </div>
-          <span className="w-10 text-right tabular-nums">{Math.round(share)}%</span>
+          <span className="w-10 text-right font-semibold tabular-nums">{Math.round(share)}%</span>
         </div>
       ))}
     </div>
@@ -50,9 +68,9 @@ function Bars({ items, palette }) {
 function Strip({ title, points, field, palette, onSeek, markers = [], total }) {
   return (
     <div>
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-base-content/50 mb-1">{title}</p>
+      <p className={`${LABEL} mb-1.5`}>{title}</p>
       <div className="relative">
-        <div className="flex h-5 rounded overflow-hidden border border-base-300 bg-base-200">
+        <div className="flex h-5 overflow-hidden rounded-md border border-base-300 bg-base-200">
           {points.map((p) => {
             const key = p[field];
             const meta = palette[key];
@@ -93,25 +111,20 @@ export default function BehaviorTab({ detail, onSeek }) {
   if (interview.analysisStatus !== "complete" || !analysis) {
     const working = ["pending", "processing"].includes(interview.analysisStatus) && interview.status === "completed";
     return (
-      <div className="bg-base-100 border border-dashed border-base-300 rounded-xl p-8 text-center">
-        {working ? <Loader2 className="mx-auto mb-2 animate-spin text-primary" size={22} /> : <ScanFace className="mx-auto mb-2 text-base-content/30" size={24} />}
-        <p className="font-semibold">{working ? "The interview is being analysed" : "No behaviour analysis yet"}</p>
-        <p className="text-sm text-base-content/60 mt-1">
-          {interview.status !== "completed" ? "It is measured from the camera and analysed after the interview is completed." : "This page updates by itself when it is ready."}
-        </p>
-      </div>
+      <Empty
+        icon={working ? <Loader2 className="animate-spin" size={20} /> : <ScanFace size={20} />}
+        title={working ? "The interview is being analysed" : "No behaviour analysis yet"}
+      >
+        {interview.status !== "completed" ? "It is measured from the camera and analysed after the interview is completed." : "This page updates by itself when it is ready."}
+      </Empty>
     );
   }
 
   if (!behavior) {
     return (
-      <div className="bg-base-100 border border-dashed border-base-300 rounded-xl p-8 text-center">
-        <ScanFace className="mx-auto mb-2 text-base-content/30" size={24} />
-        <p className="font-semibold">No camera behaviour was measured</p>
-        <p className="text-sm text-base-content/60 mt-1 max-w-xl mx-auto">
-          {analysis.errors?.behavior || "Camera tracking was off for this interview."}
-        </p>
-      </div>
+      <Empty icon={<ScanFace size={20} />} title="No camera behaviour was measured">
+        {analysis.errors?.behavior || "Camera tracking was off for this interview."}
+      </Empty>
     );
   }
 
@@ -129,17 +142,8 @@ export default function BehaviorTab({ detail, onSeek }) {
   };
 
   return (
-    <div className="space-y-5 max-w-4xl">
-      <div className="alert py-2 text-sm">
-        <Info size={16} />
-        <span>
-          Measured from the candidate&apos;s camera on their own device (no images were sent for this). Treat these as signals, not conclusions:
-          expression readings are approximate (speaking moves the face, and lighting and camera angle matter), and none of this says anything about honesty or ability.
-          Looking away is often just thinking.
-        </span>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
         <Stat icon={Eye} label={answering ? "Looking at the screen (answering)" : "Looking at the screen"} value={headline.score != null ? `${Math.round(headline.score)}%` : null} hint={answering ? `${Math.round(eyeContact.score ?? 0)}% over the whole interview` : undefined} />
         <Stat label="Face visible" value={formatPercent(behavior.faceVisibleRate)} />
         <Stat label="Head steadiness" value={head.stability != null ? `${head.stability}/100` : null} hint={head.movementDegPerSec != null ? `${head.movementDegPerSec} °/s of movement` : undefined} />
@@ -148,66 +152,66 @@ export default function BehaviorTab({ detail, onSeek }) {
       </div>
 
       {timeline.length > 0 && (
-        <section className="space-y-3" aria-label="Timeline">
-          <h2 className="text-sm font-semibold">Through the interview</h2>
+        <section className={`${SURFACE} space-y-4 p-5`} aria-label="Timeline">
+          <h2 className={PANEL_TITLE}>Through the interview</h2>
           <Strip title="Where they looked" points={timeline} field="gaze" palette={GAZE} onSeek={onSeek} markers={answerMarkers} total={total} />
           <Strip title="Facial expression" points={timeline} field="expression" palette={EXPRESSION} onSeek={onSeek} total={total} />
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-base-content/60 pt-1">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[11px] text-base-content/70">
             {["center", "left", "up", "no_face"].map((k) => (
               <span key={k} className="flex items-center gap-1.5"><span className={`w-2.5 h-2.5 rounded-sm ${GAZE[k].bar}`} />{k === "left" ? "Looking sideways" : k === "up" ? "Looking up or down" : GAZE[k].label}</span>
             ))}
-            <span className="text-base-content/40">Ticks under the first strip mark where each answer began. Select a cell to jump the recording there.</span>
+            <span className="text-base-content/60">Ticks under the first strip mark where each answer began. Select a cell to jump the recording there.</span>
           </div>
         </section>
       )}
 
       <div className="grid md:grid-cols-2 gap-4">
-        <section className="bg-base-100 border border-base-300 rounded-xl shadow-sm p-4 space-y-3">
-          <h2 className="text-sm font-semibold">Eye contact</h2>
+        <section className={`${SURFACE} space-y-3 p-5`}>
+          <h2 className={PANEL_TITLE}>Eye contact</h2>
           <Bars items={gazeBars} palette={GAZE} />
           <div className="grid grid-cols-3 gap-3 pt-1">
-            <div><p className="text-xs text-base-content/60">Looked away</p><p className="text-sm font-semibold tabular-nums">{eyeContact.lookAwayCount} times</p></div>
-            <div><p className="text-xs text-base-content/60">Longest</p><p className="text-sm font-semibold tabular-nums">{eyeContact.longestLookAwaySec} s</p></div>
-            <div><p className="text-xs text-base-content/60">In total</p><p className="text-sm font-semibold tabular-nums">{eyeContact.totalLookAwaySec} s</p></div>
+            <div className={INSET}><p className={MINI_LABEL}>Looked away</p><p className={`${MINI_VALUE} mt-0.5`}>{eyeContact.lookAwayCount} times</p></div>
+            <div className={INSET}><p className={MINI_LABEL}>Longest</p><p className={`${MINI_VALUE} mt-0.5`}>{eyeContact.longestLookAwaySec} s</p></div>
+            <div className={INSET}><p className={MINI_LABEL}>In total</p><p className={`${MINI_VALUE} mt-0.5`}>{eyeContact.totalLookAwaySec} s</p></div>
           </div>
         </section>
 
-        <section className="bg-base-100 border border-base-300 rounded-xl shadow-sm p-4 space-y-3">
-          <h2 className="text-sm font-semibold">Facial expressions</h2>
-          {expressionBars.length ? <Bars items={expressionBars} palette={EXPRESSION} /> : <p className="text-xs text-base-content/50">Not measured.</p>}
+        <section className={`${SURFACE} space-y-3 p-5`}>
+          <h2 className={PANEL_TITLE}>Facial expressions</h2>
+          {expressionBars.length ? <Bars items={expressionBars} palette={EXPRESSION} /> : <p className="text-xs text-base-content/70">Not measured.</p>}
           <div className="grid grid-cols-2 gap-3 pt-1">
-            <div><p className="text-xs text-base-content/60">Smiling</p><p className="text-sm font-semibold tabular-nums">{expressions.smileRate != null ? formatPercent(expressions.smileRate) : "–"}</p></div>
-            <div><p className="text-xs text-base-content/60">Calm or pleased</p><p className="text-sm font-semibold tabular-nums">{expressions.composure != null ? `${expressions.composure}%` : "–"}</p></div>
+            <div className={INSET}><p className={MINI_LABEL}>Smiling</p><p className={`${MINI_VALUE} mt-0.5`}>{expressions.smileRate != null ? formatPercent(expressions.smileRate) : "–"}</p></div>
+            <div className={INSET}><p className={MINI_LABEL}>Calm or pleased</p><p className={`${MINI_VALUE} mt-0.5`}>{expressions.composure != null ? `${expressions.composure}%` : "–"}</p></div>
           </div>
         </section>
 
-        <section className="bg-base-100 border border-base-300 rounded-xl shadow-sm p-4 space-y-3 md:col-span-2">
-          <h2 className="text-sm font-semibold">Head movement</h2>
+        <section className={`${SURFACE} space-y-3 p-5 md:col-span-2`}>
+          <h2 className={PANEL_TITLE}>Head movement</h2>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            <div><p className="text-xs text-base-content/60">Nods</p><p className="text-sm font-semibold tabular-nums">{head.nods}</p></div>
-            <div><p className="text-xs text-base-content/60">Head shakes</p><p className="text-sm font-semibold tabular-nums">{head.shakes}</p></div>
-            <div><p className="text-xs text-base-content/60">Turn left–right</p><p className="text-sm font-semibold tabular-nums">{head.yawStdDeg != null ? `±${head.yawStdDeg}°` : "–"}</p></div>
-            <div><p className="text-xs text-base-content/60">Tip up–down</p><p className="text-sm font-semibold tabular-nums">{head.pitchStdDeg != null ? `±${head.pitchStdDeg}°` : "–"}</p></div>
-            <div><p className="text-xs text-base-content/60">Head tilt</p><p className="text-sm font-semibold tabular-nums">{head.tiltAvgDeg != null ? `${head.tiltAvgDeg}°` : "–"}</p></div>
+            <div className={INSET}><p className={MINI_LABEL}>Nods</p><p className={`${MINI_VALUE} mt-0.5`}>{head.nods}</p></div>
+            <div className={INSET}><p className={MINI_LABEL}>Head shakes</p><p className={`${MINI_VALUE} mt-0.5`}>{head.shakes}</p></div>
+            <div className={INSET}><p className={MINI_LABEL}>Turn left–right</p><p className={`${MINI_VALUE} mt-0.5`}>{head.yawStdDeg != null ? `±${head.yawStdDeg}°` : "–"}</p></div>
+            <div className={INSET}><p className={MINI_LABEL}>Tip up–down</p><p className={`${MINI_VALUE} mt-0.5`}>{head.pitchStdDeg != null ? `±${head.pitchStdDeg}°` : "–"}</p></div>
+            <div className={INSET}><p className={MINI_LABEL}>Head tilt</p><p className={`${MINI_VALUE} mt-0.5`}>{head.tiltAvgDeg != null ? `${head.tiltAvgDeg}°` : "–"}</p></div>
           </div>
         </section>
       </div>
 
       {perAnswer.length > 0 && (
-        <section aria-label="Per answer">
-          <h2 className="text-sm font-semibold mb-2">Answer by answer</h2>
-          <div className="overflow-x-auto border border-base-300 rounded-xl">
+        <section aria-label="Per answer" className={`${SURFACE} overflow-hidden`}>
+          <h2 className={`${PANEL_TITLE} border-b border-base-300 px-5 py-3.5`}>Answer by answer</h2>
+          <div className="overflow-x-auto">
             <table className="table table-sm">
               <thead>
-                <tr><th>Answer</th><th className="text-right">Looking at the screen</th><th className="text-right">Looked away</th><th>Expression</th><th className="text-right">Head movement</th></tr>
+                <tr className="border-base-300 bg-base-200/60 text-xs font-bold text-base-content [[data-theme=reachly-dark]_&]:bg-base-300/30"><th>Answer</th><th className="text-right">Looking at the screen</th><th className="text-right">Looked away</th><th>Expression</th><th className="text-right">Head movement</th></tr>
               </thead>
               <tbody>
                 {perAnswer.map((a, i) => (
-                  <tr key={a.id} className={a.eyeContact == null ? "opacity-50" : ""}>
+                  <tr key={a.id} className={`border-base-300 ${a.eyeContact == null ? "opacity-50" : ""}`}>
                     <td>
                       <button type="button" className="link link-hover text-left" onClick={() => onSeek?.(a.startSec * 1000)} title="Jump to this answer in the recording">
                         <span className="font-medium tabular-nums">{formatClock(a.startSec)}</span>
-                        <span className="text-base-content/60"> · {textOf(a.id) || `Answer ${i + 1}`}</span>
+                        <span className="text-base-content/70"> · {textOf(a.id) || `Answer ${i + 1}`}</span>
                       </button>
                     </td>
                     <td className="text-right tabular-nums">{a.eyeContact != null ? `${Math.round(a.eyeContact)}%` : "–"}</td>
@@ -222,18 +226,18 @@ export default function BehaviorTab({ detail, onSeek }) {
         </section>
       )}
 
-      <section aria-label="Camera integrity signals" className="space-y-2">
-        <h2 className="text-sm font-semibold">Camera signals worth a look</h2>
+      <section aria-label="Camera integrity signals" className={`${SURFACE} space-y-2 p-5`}>
+        <h2 className={PANEL_TITLE}>Camera signals worth a look</h2>
         {integrity.events.length === 0 ? (
-          <p className="text-sm text-base-content/60">The face stayed in view throughout, and no second face appeared.</p>
+          <p className="text-sm text-base-content/70">The face stayed in view throughout, and no second face appeared.</p>
         ) : (
-          <ul className="space-y-1">
+          <ul className="divide-y divide-base-300">
             {integrity.events.map((e, i) => (
-              <li key={`${e.type}-${i}`} className="flex items-center gap-3 text-sm border-b border-base-300/60 py-1.5">
+              <li key={`${e.type}-${i}`} className="flex items-center gap-3 py-2 text-sm">
                 {e.type === "multiple_faces" ? <Users size={15} className="text-warning" aria-hidden="true" /> : <AlertTriangle size={15} className="text-warning" aria-hidden="true" />}
-                <button type="button" className="tabular-nums text-base-content/60 w-14 text-left link link-hover" onClick={() => onSeek?.(e.fromSec * 1000)}>{formatClock(e.fromSec)}</button>
+                <button type="button" className="w-14 text-left font-semibold tabular-nums text-primary hover:underline" onClick={() => onSeek?.(e.fromSec * 1000)}>{formatClock(e.fromSec)}</button>
                 <span>{FLAG_LABEL[e.type] || e.type}</span>
-                <span className="text-xs text-base-content/50 ml-auto">{Math.round(e.durationSec)} s</span>
+                <span className="ml-auto text-xs font-semibold text-base-content/70">{Math.round(e.durationSec)} s</span>
               </li>
             ))}
           </ul>

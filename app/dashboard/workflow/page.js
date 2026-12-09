@@ -83,7 +83,7 @@ export default function WorkflowPage() {
 
       {/* Main Content */}
       <div className={`flex-1 min-w-0 transition-all duration-300 ${
-        sidebarCollapsed ? "ml-16" : "ml-16 md:ml-64"
+        sidebarCollapsed ? "ml-[72px]" : "ml-[72px] md:ml-[256px]"
       } flex flex-col min-h-screen overflow-y-auto`}>
         {/* Top Bar */}
         <div className="flex-shrink-0">

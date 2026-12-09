@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Bot, Radio, ShieldAlert, User, WifiOff } from "lucide-react";
 import ScoreBadge from "../../../components/ScoreBadge";
+import { SURFACE } from "@/components/ui/dashboard";
+
+const PILL = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold";
+const LABEL = "text-[11px] font-semibold uppercase tracking-wide text-base-content/70";
 
 const INTEGRITY_LABEL = {
   tab_hidden: "Left the interview tab",
@@ -102,30 +106,39 @@ export default function LiveTab({ detail, onFinished }) {
   })();
 
   return (
-    <div className="space-y-4 max-w-3xl">
+    <div className="max-w-4xl space-y-4">
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        {connection === "live" && <span className="badge badge-accent gap-1"><Radio size={12} className="animate-pulse" /> Live</span>}
-        {connection === "connecting" && <span className="badge badge-ghost">Connecting…</span>}
-        {connection === "lost" && <span className="badge badge-warning gap-1"><WifiOff size={12} /> Reconnecting…</span>}
-        {connection === "unavailable" && <span className="badge badge-error gap-1"><WifiOff size={12} /> Live updates unavailable</span>}
-        <span className="text-base-content/60">Read-only: nothing you do here affects the interview.</span>
+        {connection === "live" && (
+          <span className={`${PILL} bg-error/10 text-error`}>
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-error opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-error" />
+            </span>
+            <Radio size={12} aria-hidden="true" /> Live
+          </span>
+        )}
+        {connection === "connecting" && <span className={`${PILL} bg-base-200 text-base-content/80 [[data-theme=reachly-dark]_&]:bg-base-300/40`}>Connecting…</span>}
+        {connection === "lost" && <span className={`${PILL} bg-warning/10 text-warning`}><WifiOff size={12} /> Reconnecting…</span>}
+        {connection === "unavailable" && <span className={`${PILL} bg-error/10 text-error`}><WifiOff size={12} /> Live updates unavailable</span>}
+        <span className="text-base-content/70">Read-only: nothing you do here affects the interview.</span>
       </div>
 
-      {note && <div className="alert alert-warning py-2 text-sm">{note}</div>}
+      {note && <div className="rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm text-warning">{note}</div>}
 
-      <div className="bg-base-100 border border-base-300 rounded-xl shadow-sm p-4">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-base-content/50 mb-1">
+      <div className={`${SURFACE} space-y-4 p-5`}>
+      <div className="rounded-xl border border-primary/15 bg-primary/5 p-3">
+        <p className={`${LABEL} mb-1`}>
           {question?.total && question.index ? `Question ${question.index} of ${question.total}` : "Current question"}
           {question?.kind === "follow_up" ? " · follow-up" : ""}
         </p>
-        <p className="text-sm">{lastQuestion?.text || "Waiting for the first question…"}</p>
+        <p className="text-sm font-medium">{lastQuestion?.text || "Waiting for the first question…"}</p>
       </div>
 
       <div className="space-y-2" aria-live="polite">
         {feed.map((item) => {
           if (item.kind === "integrity") {
             return (
-              <p key={item.key} className="flex items-center gap-1.5 text-xs text-warning">
+              <p key={item.key} className="flex w-fit items-center gap-1.5 rounded-full bg-warning/10 px-2.5 py-0.5 text-xs font-semibold text-warning">
                 <ShieldAlert size={13} /> {item.text}
               </p>
             );
@@ -134,10 +147,14 @@ export default function LiveTab({ detail, onFinished }) {
           const score = item.responseId ? scores[item.responseId] : null;
           return (
             <div key={item.key} className={`chat ${ai ? "chat-start" : "chat-end"}`}>
-              <div className="chat-header text-xs text-base-content/60 flex items-center gap-1.5 mb-0.5">
+              <div className="chat-header mb-0.5 flex items-center gap-1.5 text-xs text-base-content/70">
                 {ai ? <Bot size={12} /> : <User size={12} />}
                 {ai ? "Raasta AI Interviewer" : "Candidate"}
-                {item.label && <span className="badge badge-ghost badge-xs">{String(item.label).replace("_", " ")}</span>}
+                {item.label && (
+                  <span className="rounded-full bg-base-200 px-2 py-0.5 text-[10px] font-semibold text-base-content/80 [[data-theme=reachly-dark]_&]:bg-base-300/40">
+                    {String(item.label).replace("_", " ")}
+                  </span>
+                )}
                 {score && <ScoreBadge label="Score" score={score.score} size="badge-xs" title={score.reasoning || "Answer score"} />}
               </div>
               <div className={`chat-bubble text-sm whitespace-pre-wrap ${ai ? "" : "chat-bubble-primary"}`}>{item.text}</div>
@@ -146,11 +163,12 @@ export default function LiveTab({ detail, onFinished }) {
         })}
         {pending && (
           <div className="chat chat-end opacity-70">
-            <div className="chat-header text-xs text-base-content/60 mb-0.5">Candidate · speaking…</div>
+            <div className="chat-header mb-0.5 text-xs text-base-content/70">Candidate · speaking…</div>
             <div className="chat-bubble chat-bubble-primary text-sm">{pending}</div>
           </div>
         )}
         <div ref={endRef} />
+      </div>
       </div>
     </div>
   );

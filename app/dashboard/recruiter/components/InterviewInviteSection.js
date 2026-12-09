@@ -19,13 +19,19 @@ const SHOWN_FOR = [
  * Interview invite status and actions for one candidate (docs/ai-hiring/12-recruiter-ui.md §3):
  * shortlisted → Send invite; invited → status, Resend / Extend / Cancel; expired → Re-invite.
  */
-export default function InterviewInviteSection({ candidate, onChanged }) {
+export default function InterviewInviteSection({ candidate, onChanged, sample = false }) {
   const [interview, setInterview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(null);
   const [extendHours, setExtendHours] = useState(48);
 
   const load = useCallback(async () => {
+    // A sample candidate (job preview) carries its interview with it; nothing is read from the server
+    if (sample) {
+      setInterview(candidate.latestInterview || null);
+      setLoading(false);
+      return;
+    }
     try {
       const res = await fetch(`/api/hiring/candidates/${candidate.id}/interview`);
       const data = await res.json();
@@ -33,7 +39,7 @@ export default function InterviewInviteSection({ candidate, onChanged }) {
     } finally {
       setLoading(false);
     }
-  }, [candidate.id]);
+  }, [candidate.id, candidate.latestInterview, sample]);
 
   const shown = SHOWN_FOR.includes(candidate.status);
   useEffect(() => {
