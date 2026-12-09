@@ -52,7 +52,7 @@ export default function WelcomeStep({ token, info, onAccepted }) {
 
   return (
     <div className="flex-1 flex items-center justify-center p-6">
-      <form className="card bg-base-100 shadow-sm max-w-xl w-full" onSubmit={submit}>
+      <form className="card bg-base-100 border border-base-300 shadow-sm max-w-xl w-full" onSubmit={submit}>
         <div className="card-body gap-4">
           {narrow && (
             <div role="alert" className="alert alert-warning">
@@ -60,7 +60,7 @@ export default function WelcomeStep({ token, info, onAccepted }) {
               <span>Please use a computer for the best experience.</span>
             </div>
           )}
-          <h1 className="text-2xl font-bold">
+          <h1 className="text-2xl font-bold tracking-tight">
             Hi {info.candidateFirstName}, welcome to your interview for <span className="text-primary">{info.jobTitle}</span>
           </h1>
           <p className="text-base-content/70">

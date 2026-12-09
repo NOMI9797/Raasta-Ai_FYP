@@ -139,10 +139,12 @@ function choicesFor(item) {
       if (suggestion && suggestion !== NEEDS_REVIEW) {
         list.push({ label: `Accept: ${STATUS_META[suggestion]?.label || suggestion}`, decision: "approve", primary: true });
       }
-      list.push(
+      // The other choices, without repeating the one the Accept button already gives
+      const choices = [
         { label: STATUS_META[CANDIDATE_STATUS.FINAL_SHORTLISTED].label, decision: "approve", choice: CANDIDATE_STATUS.FINAL_SHORTLISTED },
         { label: "Not selected", decision: "approve", choice: CANDIDATE_STATUS.FINAL_REJECTED },
-      );
+      ];
+      list.push(...choices.filter((c) => !list.length || c.choice !== suggestion));
       return list;
     }
     default:
@@ -245,12 +247,17 @@ function DecisionCard({ row, busy, onDecide }) {
             Accept: {STATUS_META[suggestion]?.label}
           </button>
         )}
-        <button className="btn btn-outline btn-sm" disabled={busy} onClick={() => onDecide(row, CANDIDATE_STATUS.FINAL_SHORTLISTED)}>
-          {STATUS_META[CANDIDATE_STATUS.FINAL_SHORTLISTED].label}
-        </button>
-        <button className="btn btn-outline btn-sm" disabled={busy} onClick={() => onDecide(row, CANDIDATE_STATUS.FINAL_REJECTED)}>
-          Not selected
-        </button>
+        {/* The other choices, without repeating the one the Accept button already gives */}
+        {suggestion !== CANDIDATE_STATUS.FINAL_SHORTLISTED && (
+          <button className="btn btn-outline btn-sm" disabled={busy} onClick={() => onDecide(row, CANDIDATE_STATUS.FINAL_SHORTLISTED)}>
+            {STATUS_META[CANDIDATE_STATUS.FINAL_SHORTLISTED].label}
+          </button>
+        )}
+        {suggestion !== CANDIDATE_STATUS.FINAL_REJECTED && (
+          <button className="btn btn-outline btn-sm" disabled={busy} onClick={() => onDecide(row, CANDIDATE_STATUS.FINAL_REJECTED)}>
+            Not selected
+          </button>
+        )}
       </div>
     </div>
   );
@@ -388,7 +395,7 @@ export default function HiringDecisions({ jobId: fixedJobId = null, refreshKey =
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {!fixedJobId && (
           <select
             id="decisions-job-filter"
@@ -401,7 +408,7 @@ export default function HiringDecisions({ jobId: fixedJobId = null, refreshKey =
             {jobs.map((j) => <option key={j.id} value={j.id}>{j.title}</option>)}
           </select>
         )}
-        <button className="btn btn-ghost btn-sm gap-1" onClick={() => load()}>
+        <button className="btn btn-ghost btn-sm gap-1 ml-auto" onClick={() => load()}>
           <RefreshCw size={14} /> Refresh
         </button>
       </div>
@@ -409,7 +416,7 @@ export default function HiringDecisions({ jobId: fixedJobId = null, refreshKey =
           {loading ? (
             <div className="flex justify-center py-16"><Loader2 className="animate-spin text-primary" size={24} /></div>
           ) : total === 0 ? (
-            <div className="bg-base-200 border border-dashed border-base-300 rounded-xl p-10 text-center">
+            <div className="bg-base-100 border border-dashed border-base-300 rounded-xl p-10 text-center">
               <CheckCircle2 size={28} className="mx-auto text-success mb-2" />
               <p className="font-semibold">Nothing waiting for you</p>
               {activeRuns.length > 0 ? (

@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Activity, Loader2 } from "lucide-react";
 import DashboardShell from "@/components/layout/DashboardShell";
+import PageHeader from "@/components/ui/PageHeader";
+import SetupSwitch from "@/components/system/SetupSwitch";
 import Checklist from "@/app/dashboard/recruiter/setup/components/Checklist";
 import { PLATFORM_KIND } from "@/libs/sales/stages";
 import { PLATFORM_LIST } from "@/libs/platforms/meta";
@@ -25,14 +27,14 @@ export default function SalesSetupPage() {
   }, []);
 
   return (
-    <DashboardShell title="Sales setup guide" activeSection="sales-setup">
-      <div className="p-4 md:p-6 space-y-6 max-w-4xl">
-        <div>
-          <h1 className="text-2xl font-bold">Sales setup guide</h1>
-          <p className="text-sm text-base-content/70 mt-1">
-            Sales runs in eight steps, from a campaign to meetings and results. The checklist shows where you are; the first step not done yet is highlighted.
-          </p>
-        </div>
+    <DashboardShell title="Setup guide" activeSection="sales-setup">
+      <div className="p-4 md:p-6 space-y-6 max-w-5xl">
+        <SetupSwitch current="sales" />
+        <PageHeader
+          icon={Activity}
+          title="Sales setup guide"
+          description="Sales runs in eight steps, from a campaign to meetings and results. The checklist shows where you are; the first step not done yet is highlighted."
+        />
 
         {error ? (
           <div role="alert" className="alert alert-error text-sm">{error}</div>

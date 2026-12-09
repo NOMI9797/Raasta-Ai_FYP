@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { PLATFORM_META as SHARED_PLATFORM_META } from "@/libs/platforms/meta";
+import { LogoMark } from "@/components/brand/Logo";
 
 const MODES = [
   {
@@ -158,10 +159,11 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-base-100 py-10 px-4">
+    <div className="min-h-screen bg-gradient-to-b from-primary/[0.06] via-base-100 to-base-100 py-10 px-4">
       <div className="max-w-3xl mx-auto">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-primary">Welcome to Raasta-AI</h1>
+          <div className="mb-4 flex justify-center"><LogoMark size={44} /></div>
+          <h1 className="text-3xl font-bold tracking-tight">Welcome to Raasta-AI</h1>
           <p className="text-base-content/70 mt-2">
             Let&apos;s set up your workspace in a few quick steps.
           </p>

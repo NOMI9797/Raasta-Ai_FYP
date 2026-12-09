@@ -194,7 +194,7 @@ export default function IndeedAccountsPanel() {
       <div className="mb-6 space-y-2">
         <button className="btn btn-primary gap-2" onClick={() => setShowModal(true)}>
           <Plus className="h-4 w-4" />
-          Add Indeed Account
+          Add Indeed account
         </button>
         <p className="text-xs text-base-content/60">
           Recruiter posts to Indeed with the <strong>posting engine</strong> (a window you watch, with its own sign-in) or with{" "}
@@ -227,7 +227,7 @@ export default function IndeedAccountsPanel() {
               <p className="text-base-content/60 mb-4">Connect an Indeed employer account to post jobs from Raasta-AI.</p>
               <button className="btn btn-primary gap-2" onClick={() => setShowModal(true)}>
                 <Plus className="h-4 w-4" />
-                Add Indeed Account
+                Add Indeed account
               </button>
             </div>
           ) : (
@@ -368,7 +368,7 @@ export default function IndeedAccountsPanel() {
                 <div className="w-8 h-8 bg-teal-700 rounded flex items-center justify-center">
                   <span className="text-white text-xs font-bold">Id</span>
                 </div>
-                <h3 className="text-lg font-semibold text-base-content">Connect Indeed Account</h3>
+                <h3 className="text-lg font-semibold text-base-content">Connect Indeed account</h3>
               </div>
               <button className="btn btn-ghost btn-sm btn-circle" onClick={closeModal} disabled={waiting} aria-label="Close">
                 <X className="h-4 w-4" />

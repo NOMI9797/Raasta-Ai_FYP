@@ -178,7 +178,7 @@ function ApprovalCard({ item, onDone, showCampaign = true }) {
           </button>
         )}
         <button className="btn btn-ghost btn-sm gap-1" disabled={busy || regenerating} onClick={() => decide("reject")}><X className="h-4 w-4" /> Don&apos;t send</button>
-        <button className="btn btn-success btn-sm gap-1" disabled={busy || regenerating} onClick={() => decide("approve")} title={missingAddress ? "Add an email address first" : ""}>
+        <button className="btn btn-primary btn-sm gap-1" disabled={busy || regenerating} onClick={() => decide("approve")} title={missingAddress ? "Add an email address first" : ""}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} {dirty ? "Save & approve" : "Approve"}
         </button>
       </div>
@@ -233,7 +233,7 @@ export default function SalesApprovals({ onCountChange, campaignId = null, showC
   }
   if (!items.length) {
     return (
-      <div className="rounded-xl border border-dashed border-base-300 p-10 text-center">
+      <div className="rounded-xl border border-dashed border-base-300 bg-base-100 p-10 text-center">
         <Check className="h-8 w-8 mx-auto text-success" />
         <p className="font-semibold mt-2">Nothing waiting for you</p>
         <p className="text-sm text-base-content/60">When the agent wants to send something in Semi-auto, or something needs a look, it shows up here.</p>
@@ -248,7 +248,7 @@ export default function SalesApprovals({ onCountChange, campaignId = null, showC
           <span className="font-semibold">{items.length}</span> waiting for you. Check each message, edit it if you like, then approve or skip it.
         </p>
         {clean.length > 0 && (
-          <button className="btn btn-success btn-sm gap-1" disabled={bulkBusy} onClick={approveClean}>
+          <button className="btn btn-primary btn-sm gap-1" disabled={bulkBusy} onClick={approveClean}>
             {bulkBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Approve {clean.length} without warnings
           </button>
         )}

@@ -243,7 +243,7 @@ export default function CompanyOutreachBoard({ campaignId, platform }) {
       </div>
 
       {companies.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-base-300 p-10 text-center">
+        <div className="rounded-xl border border-dashed border-base-300 bg-base-100 p-10 text-center">
           <Mail className="mx-auto h-8 w-8 opacity-40" />
           <p className="mt-2 font-semibold">No companies yet</p>
           <p className="text-sm text-base-content/60">Find companies that are hiring, research them and write their emails first.</p>

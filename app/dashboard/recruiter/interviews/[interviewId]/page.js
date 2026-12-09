@@ -144,16 +144,16 @@ export default function InterviewDetailPage({ params }) {
 
 
   return (
-    <DashboardShell title="Interview" activeSection="recruiter-interviews">
-      <div className="p-6 space-y-5 max-w-5xl">
-        <Link href={jobHref(job.id, "interviews")} className="btn btn-ghost btn-sm gap-1 -ml-2">
-          <ArrowLeft size={14} /> {job.title}: interviews
+    <DashboardShell title="Interview" activeSection="recruiter-interviews" crumb={candidate?.name || "Candidate"}>
+      <div className="p-4 md:p-6 space-y-6 max-w-5xl">
+        <Link href={jobHref(job.id, "interviews")} className="inline-flex items-center gap-1 text-sm text-base-content/60 hover:text-primary">
+          <ArrowLeft size={14} /> Back to {job.title} interviews
         </Link>
 
         <header className="space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <h1 className="text-2xl font-bold truncate">{candidate?.name || "Candidate"}</h1>
+              <h1 className="text-2xl font-bold tracking-tight truncate">{candidate?.name || "Candidate"}</h1>
               <p className="text-sm text-base-content/60">
                 {candidate?.email} · applying for{" "}
                 <Link href={jobHref(job.id)} className="link link-hover">{job.title}</Link>

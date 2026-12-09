@@ -10,7 +10,7 @@ import { campaignHref } from "@/libs/sales/stages";
 export const ACTORS = {
   agent: { label: "Agent", icon: Bot, tone: "bg-primary/10 text-primary" },
   you: { label: "You", icon: UserRound, tone: "bg-base-200 text-base-content/70" },
-  lead: { label: "Lead", icon: Building2, tone: "bg-sky-100 text-sky-700" },
+  lead: { label: "Lead", icon: Building2, tone: "bg-info/10 text-info" },
 };
 const FILTERS = [
   { key: "all", label: "Everything" },
@@ -130,7 +130,7 @@ export default function ActivityFeed({ campaignId, source: given = null, compact
 
   if (!data.events.length) {
     return (
-      <div className="rounded-xl border border-dashed border-base-300 p-8 text-center">
+      <div className="rounded-xl border border-dashed border-base-300 bg-base-100 p-8 text-center">
         <History className="mx-auto h-7 w-7 opacity-40" />
         <p className="mt-2 text-sm font-medium">Nothing has happened yet</p>
         <p className="mt-1 text-xs text-base-content/55">{source.emptyText}</p>
@@ -155,7 +155,7 @@ export default function ActivityFeed({ campaignId, source: given = null, compact
         </div>
       )}
       {shown.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-base-300 p-6 text-center text-sm text-base-content/50">Nothing here.</p>
+        <p className="rounded-xl border border-dashed border-base-300 bg-base-100 p-6 text-center text-sm text-base-content/50">Nothing here.</p>
       ) : (
         groups.map((g) => (
           <section key={g.label}>

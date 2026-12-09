@@ -9,8 +9,8 @@ import { jobHref } from "@/libs/hiring/job-tabs";
 const JOB_ACTORS = {
   agent: { label: "Agent", icon: Bot, tone: "bg-primary/10 text-primary" },
   you: { label: "You", icon: UserRound, tone: "bg-base-200 text-base-content/70" },
-  ai: { label: "AI", icon: Sparkles, tone: "bg-violet-100 text-violet-700" },
-  candidate: { label: "Candidate", icon: Users, tone: "bg-sky-100 text-sky-700" },
+  ai: { label: "AI", icon: Sparkles, tone: "bg-secondary/10 text-secondary" },
+  candidate: { label: "Candidate", icon: Users, tone: "bg-info/10 text-info" },
 };
 const JOB_FILTERS = [
   { key: "all", label: "Everything" },

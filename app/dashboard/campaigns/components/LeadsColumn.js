@@ -132,7 +132,7 @@ function SortableLeadItem({ lead, isSelected, onSelect, getDisplayName, getStatu
                   }`}
                   title={
                     lead.inviteStatus === 'accepted' 
-                      ? 'Connection Accepted ✓' 
+                      ? 'Connection accepted' 
                       : lead.inviteStatus === 'sent' 
                       ? 'Invite Pending...' 
                       : 'Invite Failed'
@@ -618,7 +618,7 @@ const LeadsColumn = memo(function LeadsColumn({
             <button
               onClick={() => checkConnections()}
               disabled={isChecking || isProcessing}
-              className="btn btn-accent btn-sm gap-1 w-full"
+              className="btn btn-primary btn-sm gap-1 w-full"
               title="Check for accepted LinkedIn connection requests"
             >
               {isChecking ? (

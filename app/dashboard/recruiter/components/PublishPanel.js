@@ -169,7 +169,7 @@ function PlatformCard({ job, p, text, busy, handoff, poster, onText, onSave, onG
               onChange={(e) => onHandoffLink(e.target.value)}
               aria-label={`Link to your ${p.label} post`}
             />
-            <button type="button" className="btn !normal-case btn-success btn-sm" onClick={onConfirmHandoff} disabled={Boolean(busy)}>
+            <button type="button" className="btn !normal-case btn-primary btn-sm" onClick={onConfirmHandoff} disabled={Boolean(busy)}>
               {working("confirm") ? <Loader2 className="h-4 w-4 animate-spin" /> : "I posted it"}
             </button>
           </div>

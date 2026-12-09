@@ -49,7 +49,7 @@ export default function IntegrityTab({ detail }) {
       )}
 
       {events.length === 0 ? (
-        <div className="bg-base-200 border border-dashed border-base-300 rounded-xl p-8 text-center">
+        <div className="bg-base-100 border border-dashed border-base-300 rounded-xl p-8 text-center">
           <p className="font-semibold">Nothing unusual recorded</p>
           <p className="text-sm text-base-content/60 mt-1">No tab switches, muted microphone or lost connection during this interview.</p>
         </div>

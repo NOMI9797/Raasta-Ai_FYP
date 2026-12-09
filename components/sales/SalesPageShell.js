@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import DashboardShell from "@/components/layout/DashboardShell";
+import PageHeader from "@/components/ui/PageHeader";
 
 /** True once the signed-in user may use the sales pages (admins, or users with the sales mode). */
 export function useSalesAccess() {
@@ -38,21 +39,8 @@ export default function SalesPageShell({ title, summary, icon: Icon, activeSecti
   const { ready } = useSalesAccess();
   return (
     <DashboardShell title={title} activeSection={activeSection}>
-      <div className={`space-y-5 p-4 md:p-6 ${wide ? "" : "max-w-7xl"}`}>
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div className="flex max-w-2xl items-center gap-3">
-            {Icon && (
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Icon className="h-6 w-6" />
-              </span>
-            )}
-            <div>
-              <h1 className="text-2xl font-bold leading-tight">{title}</h1>
-              {summary && <p className="mt-0.5 text-sm text-base-content/65">{summary}</p>}
-            </div>
-          </div>
-          {actions}
-        </header>
+      <div className={`space-y-6 p-4 md:p-6 ${wide ? "" : "max-w-7xl"}`}>
+        <PageHeader icon={Icon} title={title} description={summary} actions={actions} />
         {ready ? children : <PageSpinner />}
       </div>
     </DashboardShell>

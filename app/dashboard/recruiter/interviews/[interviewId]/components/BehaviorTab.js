@@ -22,7 +22,7 @@ const EXPRESSION = {
 
 function Stat({ icon: Icon, label, value, hint }) {
   return (
-    <div className="bg-base-200 border border-base-300 rounded-xl p-3">
+    <div className="bg-base-100 border border-base-300 rounded-xl shadow-sm p-3">
       <p className="text-xs text-base-content/60 flex items-center gap-1.5">{Icon && <Icon size={13} aria-hidden="true" />}{label}</p>
       <p className="text-xl font-bold tabular-nums mt-0.5">{value ?? "–"}</p>
       {hint && <p className="text-[11px] text-base-content/50 leading-tight">{hint}</p>}
@@ -93,7 +93,7 @@ export default function BehaviorTab({ detail, onSeek }) {
   if (interview.analysisStatus !== "complete" || !analysis) {
     const working = ["pending", "processing"].includes(interview.analysisStatus) && interview.status === "completed";
     return (
-      <div className="bg-base-200 border border-dashed border-base-300 rounded-xl p-8 text-center">
+      <div className="bg-base-100 border border-dashed border-base-300 rounded-xl p-8 text-center">
         {working ? <Loader2 className="mx-auto mb-2 animate-spin text-primary" size={22} /> : <ScanFace className="mx-auto mb-2 text-base-content/30" size={24} />}
         <p className="font-semibold">{working ? "The interview is being analysed" : "No behaviour analysis yet"}</p>
         <p className="text-sm text-base-content/60 mt-1">
@@ -105,7 +105,7 @@ export default function BehaviorTab({ detail, onSeek }) {
 
   if (!behavior) {
     return (
-      <div className="bg-base-200 border border-dashed border-base-300 rounded-xl p-8 text-center">
+      <div className="bg-base-100 border border-dashed border-base-300 rounded-xl p-8 text-center">
         <ScanFace className="mx-auto mb-2 text-base-content/30" size={24} />
         <p className="font-semibold">No camera behaviour was measured</p>
         <p className="text-sm text-base-content/60 mt-1 max-w-xl mx-auto">
@@ -162,7 +162,7 @@ export default function BehaviorTab({ detail, onSeek }) {
       )}
 
       <div className="grid md:grid-cols-2 gap-4">
-        <section className="bg-base-200 border border-base-300 rounded-xl p-4 space-y-3">
+        <section className="bg-base-100 border border-base-300 rounded-xl shadow-sm p-4 space-y-3">
           <h2 className="text-sm font-semibold">Eye contact</h2>
           <Bars items={gazeBars} palette={GAZE} />
           <div className="grid grid-cols-3 gap-3 pt-1">
@@ -172,7 +172,7 @@ export default function BehaviorTab({ detail, onSeek }) {
           </div>
         </section>
 
-        <section className="bg-base-200 border border-base-300 rounded-xl p-4 space-y-3">
+        <section className="bg-base-100 border border-base-300 rounded-xl shadow-sm p-4 space-y-3">
           <h2 className="text-sm font-semibold">Facial expressions</h2>
           {expressionBars.length ? <Bars items={expressionBars} palette={EXPRESSION} /> : <p className="text-xs text-base-content/50">Not measured.</p>}
           <div className="grid grid-cols-2 gap-3 pt-1">
@@ -181,7 +181,7 @@ export default function BehaviorTab({ detail, onSeek }) {
           </div>
         </section>
 
-        <section className="bg-base-200 border border-base-300 rounded-xl p-4 space-y-3 md:col-span-2">
+        <section className="bg-base-100 border border-base-300 rounded-xl shadow-sm p-4 space-y-3 md:col-span-2">
           <h2 className="text-sm font-semibold">Head movement</h2>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <div><p className="text-xs text-base-content/60">Nods</p><p className="text-sm font-semibold tabular-nums">{head.nods}</p></div>

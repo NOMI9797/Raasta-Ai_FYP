@@ -11,7 +11,7 @@ const EMOTION_BAR = {
 
 function Card({ title, score, weight, children }) {
   return (
-    <div className="bg-base-200 border border-base-300 rounded-xl p-4 space-y-2">
+    <div className="bg-base-100 border border-base-300 rounded-xl shadow-sm p-4 space-y-2">
       <div className="flex items-start justify-between gap-2">
         <p className="font-medium text-sm">{title}</p>
         <div className="text-right">
@@ -43,7 +43,7 @@ export default function CommunicationTab({ detail }) {
   if (interview.analysisStatus !== "complete" || !analysis) {
     const working = ["pending", "processing"].includes(interview.analysisStatus) && interview.status === "completed";
     return (
-      <div className="bg-base-200 border border-dashed border-base-300 rounded-xl p-8 text-center">
+      <div className="bg-base-100 border border-dashed border-base-300 rounded-xl p-8 text-center">
         {working ? <Loader2 className="mx-auto mb-2 animate-spin text-primary" size={22} /> : <AlertTriangle className="mx-auto mb-2 text-warning" size={22} />}
         <p className="font-semibold">
           {working ? "The recording is being analysed" : interview.analysisStatus === "failed" ? "The analysis failed" : "No analysis yet"}
@@ -65,7 +65,7 @@ export default function CommunicationTab({ detail }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-4">
-        <div className="bg-base-200 border border-base-300 rounded-xl px-5 py-3">
+        <div className="bg-base-100 border border-base-300 rounded-xl shadow-sm px-5 py-3">
           <p className="text-xs text-base-content/60">Communication score</p>
           <p className="text-3xl font-bold tabular-nums">{interview.communicationScore ?? comm?.score ?? "–"}</p>
         </div>

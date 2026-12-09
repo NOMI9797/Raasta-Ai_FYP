@@ -5,8 +5,10 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { CheckCircle2, Info, Loader2, Play, RefreshCw, ShieldAlert, XCircle } from "lucide-react";
+import { Activity, CheckCircle2, Info, Loader2, Play, RefreshCw, ShieldAlert, XCircle } from "lucide-react";
 import DashboardShell from "@/components/layout/DashboardShell";
+import PageHeader from "@/components/ui/PageHeader";
+import SetupSwitch from "@/components/system/SetupSwitch";
 import { useDialog } from "@/components/ui/DialogProvider";
 import { START_ORDER, sentenceName } from "@/libs/system/features";
 import { controlService, refreshSystem, useSystemStatus } from "@/components/system/useSystem";
@@ -105,18 +107,18 @@ export default function SetupPage() {
 
   return (
     <DashboardShell title="Setup guide" activeSection="recruiter-setup">
-      <div className="p-6 space-y-6 max-w-5xl">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold">Setup guide</h1>
-            <p className="text-sm text-base-content/70 mt-1 max-w-2xl">
-              Hiring runs on four programs. Start them here, see what each one does, and follow the steps below to get from a job to a hire. The posting engine is a fifth, optional one: it opens the browser window that fills in an Indeed post.
-            </p>
-          </div>
-          <button type="button" className="btn btn-ghost btn-sm !normal-case gap-1" onClick={() => refetch()} disabled={isFetching}>
-            <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} /> Check again
-          </button>
-        </header>
+      <div className="p-4 md:p-6 space-y-6 max-w-5xl">
+        <SetupSwitch current="hiring" />
+        <PageHeader
+          icon={Activity}
+          title="Setup guide"
+          description="Hiring runs on four programs. Start them here, see what each one does, and follow the steps below to get from a job to a hire. The posting engine is a fifth, optional one: it opens the browser window that fills in an Indeed post."
+          actions={
+            <button type="button" className="btn btn-ghost btn-sm gap-1" onClick={() => refetch()} disabled={isFetching}>
+              <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} /> Check again
+            </button>
+          }
+        />
 
         <div role="status" className={`alert ${overall.className} items-start`}>
           <OverallIcon className="h-5 w-5 mt-0.5 shrink-0" />

@@ -139,7 +139,7 @@ export default function RozeeAccountsPanel() {
       <div className="mb-6">
         <button className="btn btn-primary gap-2" onClick={() => setShowModal(true)}>
           <Plus className="h-4 w-4" />
-          Add Rozee Account
+          Add Rozee account
         </button>
       </div>
 
@@ -168,7 +168,7 @@ export default function RozeeAccountsPanel() {
               <p className="text-base-content/60 mb-4">Connect a Rozee.pk account to enable scraping & messaging.</p>
               <button className="btn btn-primary gap-2" onClick={() => setShowModal(true)}>
                 <Plus className="h-4 w-4" />
-                Add Rozee Account
+                Add Rozee account
               </button>
             </div>
           ) : (
@@ -258,7 +258,7 @@ export default function RozeeAccountsPanel() {
                 <div className="w-8 h-8 bg-emerald-600 rounded flex items-center justify-center">
                   <span className="text-white text-xs font-bold">RZ</span>
                 </div>
-                <h3 className="text-lg font-semibold text-base-content">Connect Rozee Account</h3>
+                <h3 className="text-lg font-semibold text-base-content">Connect Rozee account</h3>
               </div>
               <button className="btn btn-ghost btn-sm btn-circle" onClick={() => setShowModal(false)} disabled={isConnecting}>
                 <X className="h-4 w-4" />

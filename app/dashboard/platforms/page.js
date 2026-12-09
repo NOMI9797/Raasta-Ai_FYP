@@ -4,9 +4,8 @@ import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import Sidebar from "@/components/layout/Sidebar";
-import { useSidebar } from "@/components/layout/SidebarContext";
-import TopBar from "@/components/layout/TopBar";
+import DashboardShell from "@/components/layout/DashboardShell";
+import PageHeader from "@/components/ui/PageHeader";
 import RozeeAccountsPanel from "@/app/dashboard/accounts/components/RozeeAccountsPanel";
 import IndeedAccountsPanel from "@/app/dashboard/accounts/components/IndeedAccountsPanel";
 import LinkedInAccountsPanel from "./components/LinkedInAccountsPanel";
@@ -18,7 +17,6 @@ const PLATFORMS = PLATFORM_LIST;
 export default function PlatformsPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
-  const { collapsed: sidebarCollapsed, setCollapsed: setSidebarCollapsed } = useSidebar();
   const [active, setActive] = useState("linkedin");
 
   useEffect(() => {
@@ -28,9 +26,11 @@ export default function PlatformsPage() {
 
   if (status === "loading") {
     return (
-      <div className="min-h-screen bg-base-100 flex items-center justify-center">
-        <div className="loading loading-spinner loading-lg text-primary" />
-      </div>
+      <DashboardShell title="Connected accounts" activeSection="platforms">
+        <div className="flex justify-center py-20">
+          <div className="loading loading-spinner loading-lg text-primary" />
+        </div>
+      </DashboardShell>
     );
   }
   if (!session) return null;
@@ -38,23 +38,13 @@ export default function PlatformsPage() {
   const activeMeta = PLATFORMS.find((p) => p.id === active);
 
   return (
-    <div className="min-h-screen bg-base-100 flex">
-      <Sidebar
-        collapsed={sidebarCollapsed}
-        onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
-        activeSection="platforms"
-      />
-      <div className={`flex-1 min-w-0 transition-all duration-300 ${sidebarCollapsed ? "ml-16" : "ml-16 md:ml-64"} flex flex-col`}>
-        <TopBar title="Platforms" />
-        <main className="flex-1 p-6 space-y-6">
-          <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2">
-              <Plug className="h-6 w-6" /> Platforms
-            </h1>
-            <p className="text-sm text-base-content/70 mt-1">
-              Connect and manage accounts used across Recruiter and Sales modes.
-            </p>
-          </div>
+    <DashboardShell title="Connected accounts" activeSection="platforms">
+        <div className="p-4 md:p-6 max-w-7xl space-y-6">
+          <PageHeader
+            icon={Plug}
+            title="Connected accounts"
+            description="Connect the LinkedIn, Rozee.pk and Indeed accounts that hiring and sales post and search with."
+          />
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {PLATFORMS.map((p) => {
@@ -110,8 +100,7 @@ export default function PlatformsPage() {
               )}
             </div>
           </div>
-        </main>
-      </div>
-    </div>
+        </div>
+    </DashboardShell>
   );
 }

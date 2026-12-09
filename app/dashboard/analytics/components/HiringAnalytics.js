@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Briefcase, Users, Gauge, Star, Mic, Trophy, AlertCircle } from "lucide-react";
 import { jobHref } from "@/libs/hiring/job-tabs";
+import StatTile from "@/components/ui/StatTile";
+import { sourceLabel } from "@/components/hiring/sourceLabel";
 
-const SOURCE_LABELS = { direct: "Apply page", linkedin: "LinkedIn", rozee: "Rozee.pk", indeed: "Indeed" };
 
 export function useHiringAnalytics() {
   return useQuery({
@@ -20,21 +21,9 @@ export function useHiringAnalytics() {
   });
 }
 
-function StatCard({ icon: Icon, label, value, hint, tone = "text-primary bg-primary/10" }) {
-  return (
-    <div className="bg-base-200 rounded-xl border border-base-300 p-4">
-      <div className="flex items-center gap-3">
-        <div className={`p-2 rounded-lg ${tone}`}>
-          <Icon className="h-5 w-5" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-xs text-base-content/60">{label}</p>
-          <p className="text-2xl font-bold leading-tight">{value}</p>
-        </div>
-      </div>
-      {hint && <p className="text-xs text-base-content/50 mt-2">{hint}</p>}
-    </div>
-  );
+// The shared stat tile; `tone` colours the number (theme tokens only).
+function StatCard({ hint, ...props }) {
+  return <StatTile {...props} sub={hint} />;
 }
 
 function Section({ title, children, action }) {
@@ -52,7 +41,7 @@ function Section({ title, children, action }) {
 function Skeleton() {
   return (
     <div className="space-y-6" aria-busy="true">
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         {[...Array(5)].map((_, i) => (
           <div key={i} className="skeleton h-24 rounded-xl" />
         ))}
@@ -82,7 +71,7 @@ export default function HiringAnalytics() {
 
   if (totals.jobs === 0) {
     return (
-      <div className="text-center py-16 bg-base-200 rounded-xl border border-base-300">
+      <div className="text-center py-16 bg-base-100 rounded-xl border border-base-300 shadow-sm">
         <Briefcase className="h-10 w-10 text-base-content/30 mx-auto mb-3" />
         <p className="font-semibold">No hiring data yet</p>
         <p className="text-sm text-base-content/60 mt-1">Create a job and share its apply link to start collecting applicants.</p>
@@ -107,29 +96,27 @@ export default function HiringAnalytics() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <StatCard icon={Briefcase} label="Jobs" value={totals.jobs} hint={`${totals.publishedJobs} published`} />
-        <StatCard icon={Users} label="Applicants" value={totals.applied} tone="text-info bg-info/10" />
+        <StatCard icon={Users} label="Applicants" value={totals.applied} />
         <StatCard
           icon={Gauge}
           label="Avg. fit score"
           value={totals.avgFitScore ?? "—"}
           hint={`${totals.screened} screened`}
-          tone="text-secondary bg-secondary/10"
         />
         <StatCard
           icon={Star}
           label="Shortlist rate"
           value={`${totals.shortlistRate}%`}
           hint="of screened candidates"
-          tone="text-success bg-success/10"
         />
         <StatCard
           icon={Trophy}
           label="Hired"
           value={totals.hired}
           hint={`${totals.hireRate}% of applicants`}
-          tone="text-accent bg-accent/10"
+          tone="text-success"
         />
       </div>
 
@@ -202,7 +189,7 @@ export default function HiringAnalytics() {
               {sources.map((s) => (
                 <li key={s.source}>
                   <div className="flex justify-between text-sm mb-1">
-                    <span>{SOURCE_LABELS[s.source] || s.source}</span>
+                    <span>{s.source === "direct" ? "Apply form" : sourceLabel(s.source)}</span>
                     <span className="font-medium">
                       {s.count} <span className="text-xs text-base-content/50">({Math.round((s.count / sourceTotal) * 100)}%)</span>
                     </span>

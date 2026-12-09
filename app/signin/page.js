@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LogoMark } from "@/components/brand/Logo";
 import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -68,20 +69,18 @@ export default function SignIn() {
   };
 
   return (
-    <div className="min-h-screen bg-base-100 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-b from-primary/[0.06] via-base-100 to-base-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         {/* Logo/Brand Section */}
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-primary mb-2">Raasta-AI</h1>
-          <p className="text-neutral/70">Welcome back! Sign in to your account</p>
+          <Link href="/" aria-label="Raasta-AI home" className="inline-flex mb-4"><LogoMark size={44} /></Link>
+          <h1 className="text-2xl font-bold tracking-tight">Sign in to Raasta-AI</h1>
+          <p className="mt-1 text-base-content/65">Welcome back. Pick up where you left off.</p>
         </div>
 
         {/* Sign In Card */}
-        <div className="card bg-base-100 shadow-xl border border-base-300">
+        <div className="card bg-base-100 shadow-sm border border-base-300">
           <div className="card-body p-8">
-            <h2 className="card-title text-2xl font-bold text-neutral mb-6 justify-center">
-              Sign In
-            </h2>
 
             <form onSubmit={handleSubmit} className="space-y-6">
               {/* Error Message */}
@@ -147,7 +146,7 @@ export default function SignIn() {
                     Signing In...
                   </>
                 ) : (
-                  "Sign In"
+                  "Sign in"
                 )}
               </button>
             </form>

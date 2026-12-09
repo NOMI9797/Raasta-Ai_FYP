@@ -47,7 +47,7 @@ function StepContent({ tab, campaign, platform, onDataChanged, refreshKey }) {
     case "research":
       return platform === "linkedin" ? (
         <div className="h-[75vh] min-h-[32rem] overflow-hidden rounded-xl border border-base-300">
-          <CampaignWorkspace key={campaign.id} campaign={campaign} sourceFilter="linkedin" />
+          <CampaignWorkspace key={campaign.id} campaign={campaign} sourceFilter="linkedin" embedded />
         </div>
       ) : (
         <CompanyResearch key={`${campaign.id}-${platform}`} campaignId={campaign.id} platform={platform} />

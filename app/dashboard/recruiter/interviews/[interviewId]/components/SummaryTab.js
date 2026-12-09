@@ -41,7 +41,7 @@ export default function SummaryTab({ detail, onChanged }) {
   if (!analysis) {
     const pending = ["pending", "processing"].includes(interview.analysisStatus);
     return (
-      <div className="bg-base-200 border border-dashed border-base-300 rounded-xl p-8 text-center">
+      <div className="bg-base-100 border border-dashed border-base-300 rounded-xl p-8 text-center">
         {pending ? <Loader2 className="mx-auto mb-2 animate-spin text-primary" size={22} /> : <AlertTriangle className="mx-auto mb-2 text-warning" size={22} />}
         <p className="font-semibold">
           {interview.status !== "completed"

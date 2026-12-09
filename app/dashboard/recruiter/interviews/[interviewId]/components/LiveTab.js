@@ -113,7 +113,7 @@ export default function LiveTab({ detail, onFinished }) {
 
       {note && <div className="alert alert-warning py-2 text-sm">{note}</div>}
 
-      <div className="bg-base-200 border border-base-300 rounded-xl p-4">
+      <div className="bg-base-100 border border-base-300 rounded-xl shadow-sm p-4">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-base-content/50 mb-1">
           {question?.total && question.index ? `Question ${question.index} of ${question.total}` : "Current question"}
           {question?.kind === "follow_up" ? " · follow-up" : ""}

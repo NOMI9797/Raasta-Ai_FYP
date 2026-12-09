@@ -54,7 +54,7 @@ export default function QATab({ detail }) {
 
   if (!questions.length && !responses.length) {
     return (
-      <div className="bg-base-200 border border-dashed border-base-300 rounded-xl p-8 text-center">
+      <div className="bg-base-100 border border-dashed border-base-300 rounded-xl p-8 text-center">
         <MessageSquare className="mx-auto mb-2 text-base-content/20" size={24} />
         <p className="font-semibold">No questions asked yet</p>
         <p className="text-sm text-base-content/60 mt-1">Answers appear here as the candidate responds.</p>
@@ -72,7 +72,7 @@ export default function QATab({ detail }) {
         const base = list.find((r) => !r.isFollowUp);
         const followUps = list.filter((r) => r.isFollowUp);
         return (
-          <div key={q.id} className="bg-base-200 border border-base-300 rounded-xl p-4 space-y-3">
+          <div key={q.id} className="bg-base-100 border border-base-300 rounded-xl shadow-sm p-4 space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <p className="font-medium text-sm">
                 <span className="text-base-content/50 mr-1.5">Q{index + 1}</span>{q.question}
@@ -104,7 +104,7 @@ export default function QATab({ detail }) {
         );
       })}
       {strays.length > 0 && (
-        <div className="bg-base-200 border border-base-300 rounded-xl p-4 space-y-3">
+        <div className="bg-base-100 border border-base-300 rounded-xl shadow-sm p-4 space-y-3">
           <p className="text-sm font-medium">Other answers</p>
           {strays.map((r) => (
             <div key={r.id} className="space-y-1">

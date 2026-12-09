@@ -115,17 +115,18 @@ export default function JobOverview({ summary, refreshKey, onChanged, onJobSaved
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 space-y-5">
-        {run ? (
-          <AgentRunCard run={run} onReview={() => document.getElementById("approvals")?.scrollIntoView({ behavior: "smooth" })} />
-        ) : (
-          <Panel title="Agent" icon={Bot}>
-            <AgentOff lastRun={agent.lastRun} onLaunch={onLaunchAgent} />
-          </Panel>
-        )}
+        {/* A running agent leads; otherwise what waits for you comes first and the agent offer after it */}
+        {run && <AgentRunCard run={run} onReview={() => document.getElementById("approvals")?.scrollIntoView({ behavior: "smooth" })} />}
 
         <Panel id="approvals" title={pending ? `Waiting for you (${pending})` : "Waiting for you"} icon={Hand}>
           <HiringDecisions jobId={job.id} refreshKey={`${refreshKey}-${pending}`} onCountChange={onCountChange} />
         </Panel>
+
+        {!run && (
+          <Panel title="Agent" icon={Bot}>
+            <AgentOff lastRun={agent.lastRun} onLaunch={onLaunchAgent} />
+          </Panel>
+        )}
 
         {/* The shortlist threshold, interview settings and what happens on its own; the agent uses the same */}
         <JobHiringSettings job={job} onSaved={onJobSaved} />

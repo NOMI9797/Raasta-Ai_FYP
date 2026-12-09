@@ -11,7 +11,7 @@ function saveCollapsed(collapsed) {
 
 // Holds the sidebar's collapsed state above the pages, so it survives navigation,
 // and mirrors user changes to a cookie so the server renders the same state after a reload.
-export function SidebarProvider({ initialCollapsed = true, children }) {
+export function SidebarProvider({ initialCollapsed = false, children }) {
   const [collapsed, setCollapsedState] = useState(initialCollapsed);
 
   // On phones the expanded sidebar covers the page, so start collapsed there.

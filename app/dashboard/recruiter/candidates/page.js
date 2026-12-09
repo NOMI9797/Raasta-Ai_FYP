@@ -13,9 +13,10 @@ import {
   XCircle,
   Eye,
 } from "lucide-react";
-import Sidebar from "@/components/layout/Sidebar";
-import { useSidebar } from "@/components/layout/SidebarContext";
-import TopBar from "@/components/layout/TopBar";
+import DashboardShell from "@/components/layout/DashboardShell";
+import { sourceLabel } from "@/components/hiring/sourceLabel";
+import PageHeader from "@/components/ui/PageHeader";
+import StatTile from "@/components/ui/StatTile";
 import GuidanceStrip from "@/components/system/GuidanceStrip";
 import { ALL_STATUSES, CANDIDATE_STATUS, MANUAL_TRANSITIONS, STATUS_META } from "@/libs/hiring/statuses";
 import { jobHref, tabForStage } from "@/libs/hiring/job-tabs";
@@ -34,7 +35,6 @@ function statusChoices(status) {
 export default function UnifiedCandidatesPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
-  const { collapsed: sidebarCollapsed, setCollapsed: setSidebarCollapsed } = useSidebar();
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState([]);
   const [jobsMap, setJobsMap] = useState({});
@@ -124,38 +124,30 @@ export default function UnifiedCandidatesPage() {
 
   if (status === "loading") {
     return (
-      <div className="min-h-screen bg-base-100 flex items-center justify-center">
-        <div className="loading loading-spinner loading-lg text-primary" />
-      </div>
+      <DashboardShell title="Candidates" activeSection="recruiter-candidates">
+        <div className="flex justify-center py-20">
+          <div className="loading loading-spinner loading-lg text-primary" />
+        </div>
+      </DashboardShell>
     );
   }
   if (!session) return null;
 
   return (
-    <div className="min-h-screen bg-base-100 flex">
-      <Sidebar
-        collapsed={sidebarCollapsed}
-        onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
-        activeSection="recruiter-candidates"
-      />
-      <div className={`flex-1 min-w-0 transition-all duration-300 ${sidebarCollapsed ? "ml-16" : "ml-16 md:ml-64"} flex flex-col`}>
-        <TopBar title="Candidates" />
-        <main className="flex-1 p-6 space-y-6 overflow-auto">
+    <DashboardShell title="Candidates" activeSection="recruiter-candidates">
+        <div className="p-4 md:p-6 max-w-7xl space-y-6">
+          <PageHeader
+            icon={Users}
+            title="Candidates"
+            description="Everyone who applied to any of your jobs, from LinkedIn, Rozee.pk and the apply form."
+          />
           <GuidanceStrip feature="screening" />
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
-            <div>
-              <h1 className="text-2xl font-bold">Candidates</h1>
-              <p className="text-sm text-base-content/70 mt-1">
-                Unified view across LinkedIn, Rozee.pk, and direct apply.
-              </p>
-            </div>
-          </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <StatTile icon={<Users className="h-5 w-5 text-primary" />} label="Total" val={counts.total} />
-            <StatTile icon={<Eye className="h-5 w-5 text-info" />} label="New" val={counts.new} />
-            <StatTile icon={<Star className="h-5 w-5 text-success" />} label="Shortlisted" val={counts.shortlisted} />
-            <StatTile icon={<XCircle className="h-5 w-5 text-error" />} label="Rejected" val={counts.rejected} />
+            <StatTile icon={Users} label="Total" value={counts.total} />
+            <StatTile icon={Eye} label="New" value={counts.new} />
+            <StatTile icon={Star} label="Shortlisted" value={counts.shortlisted} tone={counts.shortlisted ? "text-success" : ""} />
+            <StatTile icon={XCircle} label="Rejected" value={counts.rejected} />
           </div>
 
           <div className="flex flex-col md:flex-row gap-2">
@@ -185,7 +177,7 @@ export default function UnifiedCandidatesPage() {
             >
               <option value="all">All sources</option>
               {uniqueSources.map((s) => (
-                <option key={s} value={s}>{s}</option>
+                <option key={s} value={s}>{sourceLabel(s)}</option>
               ))}
             </select>
             <select
@@ -237,7 +229,7 @@ export default function UnifiedCandidatesPage() {
                           </td>
                           <td className="text-sm">{job?.title ?? "—"}</td>
                           <td>
-                            <span className="badge badge-outline badge-sm capitalize">{source}</span>
+                            <span className="whitespace-nowrap text-sm text-base-content/75">{sourceLabel(source)}</span>
                           </td>
                           <td>
                             <FitBadge candidate={c} size="badge-sm" />
@@ -278,18 +270,7 @@ export default function UnifiedCandidatesPage() {
               </div>
             </div>
           )}
-        </main>
-      </div>
-    </div>
-  );
-}
-
-function StatTile({ icon, label, val }) {
-  return (
-    <div className="bg-base-200 rounded-lg p-3 text-center border border-base-300">
-      <div className="flex justify-center mb-1">{icon}</div>
-      <p className="text-lg font-bold">{val}</p>
-      <p className="text-xs text-base-content/60">{label}</p>
-    </div>
+        </div>
+    </DashboardShell>
   );
 }

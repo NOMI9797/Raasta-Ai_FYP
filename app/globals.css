@@ -16,7 +16,143 @@ progress::-webkit-progress-value {
   .btn-gradient {
     @apply !bg-gradient !bg-[length:300%_300%] hover:saturate-[1.2] shadow duration-100 !border-0 !border-transparent !bg-transparent animate-shimmer disabled:!bg-none disabled:!bg-gray-500/30  !text-white;
   }
+  /* Buttons show their label as written (sentence case), the same everywhere */
   .btn {
-    @apply !capitalize;
+    @apply normal-case font-semibold;
   }
+}
+
+/* ---- Raasta-AI design layer: calm surfaces, soft status colours, one focus style ---- */
+@layer base {
+  body {
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    @apply bg-primary/20;
+  }
+  :focus-visible {
+    outline-color: theme("colors.primary");
+  }
+}
+
+@layer components {
+  /* Alerts: tinted panel with a coloured edge instead of a solid block of colour */
+  .alert {
+    @apply rounded-lg border text-sm py-3 px-4 shadow-none;
+  }
+  .alert-info {
+    @apply border-info/30 bg-info/5 text-base-content;
+  }
+  .alert-success {
+    @apply border-success/30 bg-success/5 text-base-content;
+  }
+  .alert-warning {
+    @apply border-warning/30 bg-warning/5 text-base-content;
+  }
+  .alert-error {
+    @apply border-error/30 bg-error/5 text-base-content;
+  }
+  .alert-info > svg { @apply text-info; }
+  .alert-success > svg { @apply text-success; }
+  .alert-warning > svg { @apply text-warning; }
+  .alert-error > svg { @apply text-error; }
+
+  /* Cards: white surface, hairline border, barely-there shadow */
+  .card {
+    @apply rounded-xl;
+  }
+
+  /* Badges: quieter by default */
+  .badge {
+    @apply font-medium;
+  }
+  .badge-success, .badge-warning, .badge-error, .badge-info {
+    @apply border-transparent;
+  }
+  .badge-success { @apply bg-success/10 text-success; }
+  .badge-warning { @apply bg-warning/15 text-warning; }
+  .badge-error { @apply bg-error/10 text-error; }
+  .badge-info { @apply bg-info/10 text-info; }
+  /* Every status badge is the same soft pill: tinted background, coloured text (outline badges keep their outline) */
+  .badge-primary, .badge-secondary, .badge-accent, .badge-neutral {
+    @apply border-transparent;
+  }
+  .badge-primary { @apply bg-primary/10 text-primary; }
+  .badge-secondary { @apply bg-secondary/10 text-secondary; }
+  .badge-accent { @apply bg-accent/10 text-accent; }
+  .badge-neutral { @apply bg-base-content/10 text-base-content/75; }
+  .badge-ghost { @apply border-transparent bg-base-200 text-base-content/75; }
+  .badge-outline.badge-primary, .badge-outline.badge-secondary, .badge-outline.badge-accent,
+  .badge-outline.badge-success, .badge-outline.badge-warning, .badge-outline.badge-error, .badge-outline.badge-info {
+    @apply bg-transparent border-current;
+  }
+
+  /* Filter chips above a list (status filters): the same pill everywhere */
+  .filter-chip {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-base-200 px-3 py-1 text-xs font-medium text-base-content/70 transition-colors hover:bg-base-300;
+  }
+  .filter-chip-active {
+    @apply bg-primary text-primary-content hover:bg-primary;
+  }
+
+  /* Numbers line up in tables and stats */
+  .stat-value, table td {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Tabs: one look for every tab bar. Boxed tabs are a segmented control: the chosen one is a white chip */
+  .tabs-bordered .tab-active {
+    @apply font-semibold;
+  }
+  .tabs-boxed {
+    @apply rounded-lg bg-base-200 p-1 gap-0.5;
+  }
+  .tabs-boxed .tab {
+    @apply rounded-md text-base-content/70 hover:text-base-content;
+  }
+  .tabs-boxed .tab-active,
+  .tabs-boxed .tab[aria-selected="true"] {
+    @apply !bg-base-100 !text-primary font-semibold shadow-sm;
+  }
+}
+
+/* ---- Presentation mode (projector) ----
+   Turned on from the top bar or Settings; sets data-present="on" on <html>.
+   Everything sized in rem grows with the root size, fixed pixel sizes are raised by hand,
+   and grey text, borders and soft tints get darker so they survive a washed-out projector. */
+html[data-present="on"] {
+  font-size: 112.5%;
+}
+html[data-present="on"] .text-\[7px\],
+html[data-present="on"] .text-\[8px\],
+html[data-present="on"] .text-\[9px\] { font-size: 0.75rem; }
+html[data-present="on"] .text-\[10px\],
+html[data-present="on"] .text-\[11px\] { font-size: 0.8125rem; }
+html[data-present="on"] .text-\[12px\],
+html[data-present="on"] .text-\[13px\] { font-size: 0.875rem; }
+
+html[data-present="on"] :is(.text-base-content\/20, .text-base-content\/25, .text-base-content\/30, .text-base-content\/35) {
+  color: var(--fallback-bc, oklch(var(--bc) / 0.55));
+}
+html[data-present="on"] :is(.text-base-content\/40, .text-base-content\/45, .text-base-content\/50, .text-base-content\/55) {
+  color: var(--fallback-bc, oklch(var(--bc) / 0.75));
+}
+html[data-present="on"] :is(.text-base-content\/60, .text-base-content\/65, .text-base-content\/70, .text-base-content\/75) {
+  color: var(--fallback-bc, oklch(var(--bc) / 0.85));
+}
+html[data-present="on"] :is(.border-base-200, .border-base-300, .divide-base-200 > * + *, .divide-base-300 > * + *, .divide-base-300\/70 > * + *) {
+  border-color: var(--fallback-bc, oklch(var(--bc) / 0.22));
+}
+html[data-present="on"] :is(.badge-success, .badge-error, .badge-info, .badge-primary, .badge-secondary, .badge-accent) {
+  --tw-bg-opacity: 1;
+  background-color: color-mix(in oklab, currentColor 18%, transparent);
+}
+html[data-present="on"] .badge-warning {
+  background-color: color-mix(in oklab, currentColor 22%, transparent);
+}
+html[data-present="on"] .input,
+html[data-present="on"] .select,
+html[data-present="on"] .textarea {
+  border-color: var(--fallback-bc, oklch(var(--bc) / 0.3));
 }

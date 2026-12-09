@@ -120,7 +120,7 @@ export default function JobHiringSettings({ job, onSaved }) {
   };
 
   return (
-    <div className="bg-base-200 rounded-xl border border-base-300">
+    <div className="bg-base-100 rounded-xl border border-base-300 shadow-sm">
       <button
         className="w-full flex items-center gap-2 p-4 text-left"
         onClick={() => setOpen((o) => !o)}

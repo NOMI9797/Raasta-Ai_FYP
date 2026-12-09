@@ -32,7 +32,7 @@ function QuestionCard({ question, index, onEdit, onToggle, onDelete, sortable = 
     <div
       ref={setNodeRef}
       style={style}
-      className={`bg-base-200 rounded-xl border border-base-300 ${isDragging ? "shadow-lg z-10 relative" : ""} ${question.isActive ? "" : "opacity-60"}`}
+      className={`bg-base-100 rounded-xl border border-base-300 shadow-sm ${isDragging ? "shadow-lg z-10 relative" : ""} ${question.isActive ? "" : "opacity-60"}`}
     >
       <div className="flex items-start gap-2 p-3">
         {sortable ? (
@@ -53,8 +53,8 @@ function QuestionCard({ question, index, onEdit, onToggle, onDelete, sortable = 
             <p className="text-sm font-medium flex-1">{question.question}</p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 mt-2 ml-7">
-            <span className={`badge badge-xs ${CATEGORY_BADGE[question.category] || "badge-ghost"}`}>{question.category}</span>
-            <span className={`badge badge-xs badge-outline ${DIFFICULTY_BADGE[question.difficulty] || ""}`}>{question.difficulty}</span>
+            <span className={`badge badge-xs capitalize ${CATEGORY_BADGE[question.category] || "badge-ghost"}`}>{question.category}</span>
+            <span className={`badge badge-xs capitalize ${DIFFICULTY_BADGE[question.difficulty] || "badge-ghost"}`}>{question.difficulty}</span>
             <span className="badge badge-xs badge-ghost">weight {question.scoreWeight}</span>
             <span className="badge badge-xs badge-ghost">{question.source === "manual" ? "manual" : "AI"}</span>
             {missingAnswer && (
@@ -328,7 +328,7 @@ export default function InterviewQuestionsEditor({ jobId }) {
           </div>
         </div>
 
-        <div className="bg-base-200 rounded-xl border border-base-300 p-4 flex flex-wrap items-end gap-3">
+        <div className="bg-base-100 rounded-xl border border-base-300 shadow-sm p-4 flex flex-wrap items-end gap-3">
           <label className="form-control w-24">
             <span className="label-text text-xs mb-1">How many</span>
             <input type="number" min={1} max={15} className="input input-bordered input-sm" value={count} onChange={(e) => setCount(e.target.value)} />

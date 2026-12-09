@@ -135,7 +135,7 @@ export default function LinkedInAccountsPanel() {
     <div>
       <div className="mb-4">
         <button className="btn btn-primary btn-sm gap-2" onClick={() => setShowModal(true)}>
-          <Plus className="h-4 w-4" /> Add LinkedIn Account
+          <Plus className="h-4 w-4" /> Add LinkedIn account
         </button>
       </div>
 
@@ -253,7 +253,7 @@ export default function LinkedInAccountsPanel() {
                 <div className="w-8 h-8 bg-blue-600 rounded flex items-center justify-center">
                   <span className="text-white text-xs font-bold">in</span>
                 </div>
-                <h3 className="font-semibold">Connect LinkedIn Account</h3>
+                <h3 className="font-semibold">Connect LinkedIn account</h3>
               </div>
               <button
                 className="btn btn-sm btn-ghost btn-circle"

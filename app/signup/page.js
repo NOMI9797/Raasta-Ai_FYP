@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LogoMark } from "@/components/brand/Logo";
 import { useRef, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -104,20 +105,18 @@ export default function SignUp() {
   };
 
   return (
-    <div className="min-h-screen bg-base-100 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-b from-primary/[0.06] via-base-100 to-base-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         {/* Logo/Brand Section */}
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-primary mb-2">Raasta-AI</h1>
-          <p className="text-neutral/70">Create your account to start hiring and selling with AI</p>
+          <Link href="/" aria-label="Raasta-AI home" className="inline-flex mb-4"><LogoMark size={44} /></Link>
+          <h1 className="text-2xl font-bold tracking-tight">Create your Raasta-AI account</h1>
+          <p className="mt-1 text-base-content/65">Start hiring and finding clients with AI.</p>
         </div>
 
         {/* Sign Up Card */}
-        <div className="card bg-base-100 shadow-xl border border-base-300">
+        <div className="card bg-base-100 shadow-sm border border-base-300">
           <div className="card-body p-8">
-            <h2 className="card-title text-2xl font-bold text-neutral mb-6 justify-center">
-              Sign Up
-            </h2>
 
             <form onSubmit={handleSubmit} className="space-y-5">
               {/* Error/Success Messages */}
@@ -136,7 +135,7 @@ export default function SignUp() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="form-control">
                   <label className="label" htmlFor="signup-first-name">
-                    <span className="label-text font-medium text-neutral">First Name</span>
+                    <span className="label-text font-medium text-neutral">First name</span>
                   </label>
                   <input
                   id="signup-first-name"
@@ -151,7 +150,7 @@ export default function SignUp() {
                 </div>
                 <div className="form-control">
                   <label className="label" htmlFor="signup-last-name">
-                    <span className="label-text font-medium text-neutral">Last Name</span>
+                    <span className="label-text font-medium text-neutral">Last name</span>
                   </label>
                   <input
                   id="signup-last-name"
@@ -209,7 +208,7 @@ export default function SignUp() {
 
               <div className="form-control">
                 <label className="label" htmlFor="signup-confirm-password">
-                  <span className="label-text font-medium text-neutral">Confirm Password</span>
+                  <span className="label-text font-medium text-neutral">Confirm password</span>
                 </label>
                 <input
                   id="signup-confirm-password"
@@ -270,7 +269,7 @@ export default function SignUp() {
                     Creating Account...
                   </>
                 ) : (
-                  "Create Account"
+                  "Create account"
                 )}
               </button>
             </form>

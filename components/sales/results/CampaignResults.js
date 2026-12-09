@@ -8,22 +8,22 @@ import { PLATFORM_META } from "@/libs/platforms/meta";
 import { stageHref } from "@/libs/sales/stages";
 
 const OUTCOME_TONE = {
-  meeting_booked: "bg-emerald-500",
-  in_conversation: "bg-sky-500",
-  replied: "bg-sky-400",
-  meeting_proposed: "bg-amber-400",
-  awaiting_reply: "bg-slate-300",
-  no_response: "bg-slate-400",
-  not_interested: "bg-rose-300",
-  unsubscribed: "bg-rose-500",
+  meeting_booked: "bg-success",
+  in_conversation: "bg-info",
+  replied: "bg-info/70",
+  meeting_proposed: "bg-warning",
+  awaiting_reply: "bg-base-content/25",
+  no_response: "bg-base-content/40",
+  not_interested: "bg-error/50",
+  unsubscribed: "bg-error",
 };
 const INTENT_TONE = {
-  meeting: "bg-emerald-500", pick_slot: "bg-emerald-400", interested: "bg-indigo-500", question: "bg-sky-500", reschedule: "bg-amber-400",
-  not_now: "bg-slate-400", not_interested: "bg-rose-300", unsubscribe: "bg-rose-500", out_of_office: "bg-slate-300", other: "bg-slate-300",
+  meeting: "bg-success", pick_slot: "bg-success/70", interested: "bg-primary", question: "bg-info", reschedule: "bg-warning",
+  not_now: "bg-base-content/40", not_interested: "bg-error/50", unsubscribe: "bg-error", out_of_office: "bg-base-content/25", other: "bg-base-content/25",
 };
 
 // Lead-quality buckets from libs/sales/results.js (class names live here so Tailwind sees them)
-const FIT_TONE = { strong: "bg-emerald-500", possible: "bg-amber-400", poor: "bg-rose-400" };
+const FIT_TONE = { strong: "bg-success", possible: "bg-warning", poor: "bg-error/70" };
 
 const fmtPct = (v) => `${Number.isInteger(v) ? v : v.toFixed(1)}%`;
 function fmtHours(h) {
@@ -164,7 +164,7 @@ export default function CampaignResults({ campaign, platform }) {
   const r = data.platforms[platform];
   if (!r) {
     return (
-      <div className="rounded-xl border border-dashed border-base-300 p-12 text-center">
+      <div className="rounded-xl border border-dashed border-base-300 bg-base-100 p-12 text-center">
         <BarChart3 className="mx-auto h-9 w-9 opacity-40" />
         <p className="mt-3 font-semibold">No {PLATFORM_META[platform]?.label || platform} leads yet</p>
         <p className="mt-1 text-sm text-base-content/60">Results appear once leads are added and contacted.</p>
@@ -197,13 +197,13 @@ export default function CampaignResults({ campaign, platform }) {
 
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         <Card title="What replies said" subtitle="How the agent read each reply">
-          <Bars items={Object.entries(r.intents).map(([key, count]) => ({ key, count, label: INTENT_LABELS[key] || key, tone: INTENT_TONE[key] || "bg-slate-300" }))} empty="No replies yet." />
+          <Bars items={Object.entries(r.intents).map(([key, count]) => ({ key, count, label: INTENT_LABELS[key] || key, tone: INTENT_TONE[key] || "bg-base-content/25" }))} empty="No replies yet." />
         </Card>
         <Card title="Where contacted leads stand" subtitle="Every lead that was sent a message">
-          <StackedBar items={Object.entries(r.outcomes).map(([key, count]) => ({ key, count, label: CONVERSATION_LABELS[key]?.label || key, tone: OUTCOME_TONE[key] || "bg-slate-300" }))} />
+          <StackedBar items={Object.entries(r.outcomes).map(([key, count]) => ({ key, count, label: CONVERSATION_LABELS[key]?.label || key, tone: OUTCOME_TONE[key] || "bg-base-content/25" }))} />
         </Card>
         <Card title="Lead quality" subtitle={r.fit.scored ? `${r.fit.scored} scored by the AI · average fit ${r.fit.average}` : "Fit scores from the AI"}>
-          <Bars items={r.fit.buckets.map((b) => ({ key: b.label, label: b.label, count: b.count, tone: FIT_TONE[b.tone] || "bg-slate-300" }))} empty="No leads scored yet." />
+          <Bars items={r.fit.buckets.map((b) => ({ key: b.label, label: b.label, count: b.count, tone: FIT_TONE[b.tone] || "bg-base-content/25" }))} empty="No leads scored yet." />
         </Card>
       </div>
 
