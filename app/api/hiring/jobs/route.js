@@ -75,7 +75,10 @@ export const GET = withAuth(async (request, { user }) => {
           .where(eq(jobs.userId, user.id))
           .orderBy(desc(jobs.createdAt));
 
-    return NextResponse.json({ success: true, jobs: await withCounts(await withPublishing(allJobs)) });
+    // The counts and the publications are independent reads: run them together (each is a round trip to the database)
+    const [counted, published] = await Promise.all([withCounts(allJobs), withPublishing(allJobs)]);
+    const publishedById = new Map(published.map((j) => [j.id, j.published]));
+    return NextResponse.json({ success: true, jobs: counted.map((j) => ({ ...j, published: publishedById.get(j.id) })) });
   } catch (error) {
     console.error("List jobs error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

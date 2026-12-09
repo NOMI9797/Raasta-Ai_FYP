@@ -10,6 +10,19 @@ module.exports = {
   ],
   theme: {
     extend: {
+      // Sidebar palette (White + Indigo). Values live in app/globals.css as CSS variables per theme.
+      colors: {
+        sidebar: {
+          DEFAULT: "var(--sidebar-bg)",
+          border: "var(--sidebar-border)",
+          text: "var(--sidebar-text)",
+          icon: "var(--sidebar-icon)",
+          "active-bg": "var(--sidebar-active-bg)",
+          active: "var(--sidebar-active)",
+          hover: "var(--sidebar-hover)",
+          muted: "var(--sidebar-muted)",
+        },
+      },
       backgroundImage: {
         gradient:
           "linear-gradient(60deg, #4F46E5, #6366F1, #7C3AED, #4F46E5)",
@@ -63,12 +76,13 @@ module.exports = {
   plugins: [require("daisyui")],
   daisyui: {
     // Raasta-AI brand: one indigo, a violet partner, slate neutrals and clear status colours.
-    // base-100 = page and cards, base-200 = quiet panels and sidebar, base-300 = borders and dividers.
+    // Light: a very light neutral page (set in DashboardShell), pure white cards, hairline borders, one deep indigo accent.
+    // Dark: deep navy page (base-100), cards one step up (base-200). Orange and green stay for statuses and charts only.
     themes: [
       {
         reachly: {
-          "primary": "#4F46E5",          // Raasta indigo (white text: 6.3:1)
-          "primary-focus": "#4338CA",
+          "primary": "#4338CA",          // deep Raasta indigo (white text: 7.9:1)
+          "primary-focus": "#3730A3",
           "primary-content": "#ffffff",
           "secondary": "#7C3AED",        // violet partner for highlights
           "secondary-focus": "#6D28D9",
@@ -76,13 +90,13 @@ module.exports = {
           "accent": "#0E7490",           // teal for links and focus accents (5.4:1 on white)
           "accent-focus": "#155E75",
           "accent-content": "#ffffff",
-          "neutral": "#1E293B",
-          "neutral-focus": "#0F172A",
+          "neutral": "#111827",
+          "neutral-focus": "#030712",
           "neutral-content": "#F8FAFC",
-          "base-100": "#FFFFFF",
-          "base-200": "#F5F6FA",
-          "base-300": "#E3E6EE",
-          "base-content": "#0F172A",
+          "base-100": "#FFFFFF",         // cards, bars: pure white
+          "base-200": "#F3F4F6",         // quiet fills, tracks, hovers (neutral, not blue-grey)
+          "base-300": "#E5E7EB",         // hairline borders and dividers
+          "base-content": "#0B1220",     // near-black text for stronger contrast
           "info": "#2563EB",
           "info-content": "#ffffff",
           "success": "#047857",          // emerald 700: 5.5:1 as text on white
@@ -116,10 +130,10 @@ module.exports = {
           "neutral": "#E2E8F0",
           "neutral-focus": "#CBD5E1",
           "neutral-content": "#0F172A",
-          "base-100": "#0F1218",
-          "base-200": "#161A22",
-          "base-300": "#273041",
-          "base-content": "#E6E9F0",
+          "base-100": "#0B1220",         // deep navy page
+          "base-200": "#111A2E",         // cards and bars, one step up
+          "base-300": "#22304A",         // borders and dividers
+          "base-content": "#E8ECF4",
           "info": "#60A5FA",
           "info-content": "#0B1220",
           "success": "#34D399",

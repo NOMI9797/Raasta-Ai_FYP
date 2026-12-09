@@ -17,11 +17,11 @@ export default function DashboardShell({ title, activeSection, crumb: crumbProp 
         <Sidebar collapsed={collapsed} onToggle={toggle} activeSection={activeSection} />
         <div
           className={`flex-1 min-w-0 transition-[margin] duration-200 ${
-            collapsed ? "ml-16" : "ml-16 md:ml-64"
+            collapsed ? "ml-[72px]" : "ml-[72px] md:ml-[256px]"
           } flex flex-col h-full overflow-hidden`}
         >
           <TopBar title={title} activeSection={activeSection} crumb={crumbProp || crumb} />
-          <main className="flex-1 overflow-auto bg-base-100">{children}</main>
+          <main className="flex-1 overflow-auto bg-[#F7F8FA] [[data-theme=reachly-dark]_&]:bg-base-100">{children}</main>
         </div>
       </div>
     </PageCrumbsContext.Provider>

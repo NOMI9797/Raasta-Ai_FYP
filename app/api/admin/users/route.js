@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/libs/db";
 import { users } from "@/libs/schema";
 import { eq } from "drizzle-orm";
-import { withAuth } from "@/libs/auth-middleware";
+import { forgetCachedUsers, withAuth } from "@/libs/auth-middleware";
 
 const ALLOWED_ROLES = ["admin", "sales_operator", "recruiter"];
 
@@ -66,6 +66,7 @@ export const PATCH = withAuth(async (request, { user }) => {
       subscriptionStatus: users.subscriptionStatus,
       createdAt: users.createdAt,
     });
+  forgetCachedUsers(); // the new role applies on the next request
 
   if (!updated) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });

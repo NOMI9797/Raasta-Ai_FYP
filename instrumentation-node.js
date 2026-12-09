@@ -4,8 +4,11 @@
 import "./libs/load-env";
 import { startWorkerHost } from "./libs/system/worker-host";
 import { startDevWarmup } from "./libs/system/dev-warmup";
+import { warmDatabase } from "./libs/db";
 
 export function startHiringWorkerHost() {
   startWorkerHost();
   startDevWarmup();
+  // Opens database connections now, so the first screens don't each pay for a new one (docs/ai-hiring/21 §8)
+  warmDatabase();
 }

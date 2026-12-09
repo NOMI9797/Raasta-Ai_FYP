@@ -58,6 +58,7 @@ Tried and dropped: `next dev --turbo` (Turbopack). The first sign-in compile was
 | `NEXT_DIST_DIR` | build and start | build folder (default `.next`; `npm run serve` uses `.next-prod`) |
 | `EMAIL_OUTBOX` | web, worker | `local` keeps the outbox when there is no Mailgun key, even in production |
 | `SERVICE_CONTROL` | web | see 20 |
+| `DB_IDLE_TIMEOUT` | web, worker | seconds an unused database connection stays open (default 600; see §8) |
 
 ## 6. Checked
 
@@ -66,3 +67,66 @@ On the dev server and on `npm run serve` with a throw-away user (removed afterwa
 ## 7. Tests
 
 `tests/hiring/serve.test.js` (when it builds, options, which files count), `tests/hiring/dev-warmup.test.js` (order, port, failures skipped, off in production), and a new case in `tests/hiring/emails.test.js` (`EMAIL_OUTBOX`).
+
+## 8. Caching and data loading (9 Dec 2026)
+
+### What was measured first
+
+| | Before |
+|---|---|
+| One query on an open connection to the cloud database | about 0.12 s |
+| New connection and its first query | about 2.3 s |
+| `/api/hiring/jobs` | 2.4 to 7.7 s |
+| `/api/hiring/candidates` | 1.8 to 3.7 s |
+| `/api/dashboard/overview` | 6.8 s |
+| Coming back to a screen already seen | spinner, all its data asked for again |
+
+The database closed a connection after 20 s without use, so most clicks paid a new 2.3 s connection. Every API request also
+looked the user up again (one more round trip), the job list ran its two follow-up queries one after the other, and the
+recruiter screens fetched with `useEffect` and kept nothing.
+
+### What changed
+
+- **Connections stay open** (`libs/db.ts`): `idle_timeout` 600 s (`DB_IDLE_TIMEOUT`), `max_lifetime` 30 min, and
+  `warmDatabase()` opens 3 connections when the server starts (`instrumentation-node.js`).
+- **Signed-in user kept 30 s** (`libs/auth-middleware.js`), keyed by the email of the verified session, so a row is only
+  ever returned to its own user. Routes that change a user (admin users, modes, profile, password) call
+  `forgetCachedUsers()`.
+- **Job list queries in parallel** (`app/api/hiring/jobs/route.js`): counts and publishing together.
+- **Browser cache for the recruiter screens** (`components/hiring/hiringQueries.js`, TanStack Query already in the app):
+  Jobs, the job workspace (summary, step lists, Board, interviews, decisions), Candidates and a candidate's page,
+  Interviews, an interview's page, Decisions and a decision's page.
+  - An interview's page (`hiringKeys.interview(id)`) keeps its signed recording links (they last 15 minutes) across
+    background refreshes, so a video being watched doesn't restart (`keepRecordingLinks`, the cache's `structuralSharing`);
+    links over 10 minutes old are hidden ("Getting a fresh link") while new ones load, so an expired link is never shown
+    (`withoutOldLinks`, both in `app/dashboard/recruiter/interviews/[interviewId]/links.js`). It polls only while the
+    interview is live or its analysis is running. A candidate change or a decision also refreshes an open interview.
+  - Shared keys `hiringKeys.*`: the candidate list and a candidate's page read the same entry, so opening a candidate is instant;
+    two parts of a screen asking for the same data make one request.
+  - Fresh for 30 s (`HIRING_STALE_MS`); after that a screen shows what it has and refreshes in the background, with no spinner.
+    The Interviews list keeps the previous page on screen while the next loads (`keepPreviousData`).
+  - Polling uses `refetchInterval` only while something is in progress (resumes being read, interviews live, the agent working).
+  - After a change, `useHiringRefresh()(what, jobId)` marks only the data it affects as out of date (`keysToRefresh`):
+    a candidate's move refreshes lists, counts, funnels, interviews and decisions; a job change the job list and that job.
+  - The cache is in the tab's memory only. Signing out reloads the page; `ClearCacheOnAccountChange`
+    (`components/QueryProvider.js`) also empties it if another account signs in without a reload.
+- Not cached on the server: the data is per user and changes with every action, and a 0.1 s query does not justify the
+  risk of showing stale or another user's data. No new dependencies.
+
+### After (`npm run dev`, same machine and database)
+
+| | After |
+|---|---|
+| `/api/hiring/jobs` | 1.2 s |
+| `/api/hiring/candidates` | 1.2 s |
+| `/api/hiring/interviews` | 1.4 s |
+| `/api/dashboard/overview` | 1.4 s |
+| `/api/system/status` | 0.5 s |
+| Jobs → Candidates → Interviews → Jobs → Candidates → Jobs, revisits | 56 to 144 ms, no request, no spinner |
+
+What is left is the round trip to the cloud database (about 0.12 s per query, ten or so per screen); a database in the same
+region as the server, or fewer queries per route, is the next step.
+
+`npm run perf:navigation` repeats the measurement (needs `RAASTA_EMAIL` and `RAASTA_PASSWORD`; reads only).
+Tests: `tests/hiring/client-cache.test.js`.
+

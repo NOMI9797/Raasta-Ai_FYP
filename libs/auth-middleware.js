@@ -5,6 +5,17 @@ import { users } from "@/libs/schema";
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
+// Every API request looked the signed-in user up in the database: one more round trip (about 0.1 s to the
+// cloud database) before the route's own work. Keep each user's row for a short time, keyed by the email
+// in their own verified session, so one person's row is never served to another (docs/ai-hiring/21 §8).
+const USER_CACHE_MS = 30 * 1000;
+const userCache = new Map(); // email -> { user, at }
+
+/** Drop the cached user rows, after a route changes a user (role, modes, profile, password). */
+export function forgetCachedUsers() {
+  userCache.clear();
+}
+
 /**
  * Authenticates the user and retrieves their session and database user object.
  * @param {Request} request - The Next.js request object
@@ -31,7 +42,10 @@ export async function authenticateUser(request, options = {}) {
 
     // Check if user exists in database
     let dbUser = null;
-    if (session.user.email) {
+    const cached = session.user.email ? userCache.get(session.user.email) : null;
+    if (cached && Date.now() - cached.at < USER_CACHE_MS) {
+      dbUser = { ...cached.user };
+    } else if (session.user.email) {
       try {
         const [existingUser] = await db
           .select()
@@ -116,6 +130,10 @@ export async function authenticateUser(request, options = {}) {
           // Continue with existing user data
         }
       }
+    }
+
+    if (dbUser && session.user.email && !(cached && cached.user.id === dbUser.id && Date.now() - cached.at < USER_CACHE_MS)) {
+      userCache.set(session.user.email, { user: { ...dbUser }, at: Date.now() });
     }
 
     return {

@@ -3,7 +3,7 @@ import { compare, hash } from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { db } from "@/libs/db";
 import { users } from "@/libs/schema";
-import { withAuth } from "@/libs/auth-middleware";
+import { forgetCachedUsers, withAuth } from "@/libs/auth-middleware";
 
 const MIN_LENGTH = 8;
 
@@ -44,6 +44,7 @@ export const POST = withAuth(async (request, { user }) => {
       .update(users)
       .set({ password: await hash(newPassword, 12), updatedAt: new Date() })
       .where(eq(users.id, user.id));
+    forgetCachedUsers();
 
     return NextResponse.json({ success: true });
   } catch (error) {

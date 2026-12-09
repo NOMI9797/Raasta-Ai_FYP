@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/libs/db";
 import { users } from "@/libs/schema";
-import { withAuth } from "@/libs/auth-middleware";
+import { forgetCachedUsers, withAuth } from "@/libs/auth-middleware";
 
 const MAX_NAME = 100;
 
@@ -24,6 +24,7 @@ export const PATCH = withAuth(async (request, { user }) => {
       .set({ name, updatedAt: new Date() })
       .where(eq(users.id, user.id))
       .returning({ name: users.name });
+    forgetCachedUsers();
 
     return NextResponse.json({ success: true, name: updated.name });
   } catch (error) {

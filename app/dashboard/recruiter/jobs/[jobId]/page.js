@@ -1,12 +1,14 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, Loader2, RefreshCw } from "lucide-react";
+import { ArrowRight, Info, Loader2, MapPin, RefreshCw } from "lucide-react";
 import DashboardShell from "@/components/layout/DashboardShell";
 import { usePageCrumb } from "@/components/layout/PageCrumbs";
-import { Funnel, NextStep, WorkspaceTabs } from "@/components/sales/workspace/CampaignHeader";
+import { CONTROL, CONTROL_OFF, CONTROL_ON } from "@/components/ui/dashboard";
+import { JobFunnel, JobTabs } from "@/components/hiring/JobWorkspaceParts";
 import { AgentBanner, AgentSwitch } from "@/components/sales/workspace/CampaignAgent";
 import useRefreshAfterChanges from "@/components/sales/workspace/useRefreshAfterChanges";
 import useRecruiterAccess from "@/components/hiring/useRecruiterAccess";
@@ -18,14 +20,31 @@ import InterviewQuestionsEditor from "@/components/hiring/InterviewQuestionsEdit
 import InterviewsTable from "@/components/hiring/InterviewsTable";
 import HiringDecisions from "@/components/hiring/HiringDecisions";
 import PipelineBoard from "@/components/hiring/PipelineBoard";
+import { SAMPLE_JOB_CANDIDATES, sampleInterviewsFor } from "@/components/hiring/sampleJobCandidates";
 import { rememberJob } from "@/components/hiring/JobRedirect";
+import { HIRING_STALE_MS, getJson, hiringKeys, useHiringRefresh } from "@/components/hiring/hiringQueries";
 import PublishPanel from "@/app/dashboard/recruiter/components/PublishPanel";
 import { JOBS_PATH, JOB_STEPS, JOB_TABS, getJobTab } from "@/libs/hiring/job-tabs";
 
+// Shows made-up candidates in every step (Screening, Shortlist, Interviews, Decisions, Board) to preview the layout.
+// Changes made to them stay on the screen. Set to false to show the job's real candidates again.
+const SAMPLE_JOB_CANDIDATES_ON = true;
+const SAMPLE_CANDIDATES = SAMPLE_JOB_CANDIDATES_ON ? SAMPLE_JOB_CANDIDATES : null;
+
+function SampleNote() {
+  if (!SAMPLE_CANDIDATES) return null;
+  return (
+    <p className="flex items-center gap-2 text-sm text-base-content/70">
+      <span className="badge badge-sm border-warning/30 bg-warning/10 font-semibold text-warning">Sample data</span>
+      Made-up candidates to preview this step. Nothing you do to them is saved.
+    </p>
+  );
+}
+
 const JOB_STATUS = {
-  draft: { label: "Draft", dot: "bg-base-content/40" },
-  published: { label: "Published", dot: "bg-success" },
-  closed: { label: "Closed", dot: "bg-base-content/40" },
+  draft: { label: "Draft", dot: "bg-base-content/40", badge: "bg-base-200 text-base-content/70" },
+  published: { label: "Published", dot: "bg-success", badge: "bg-success/10 text-success" },
+  closed: { label: "Closed", dot: "bg-base-content/40", badge: "bg-base-200 text-base-content/70" },
 };
 const PLATFORM_CHIP = { linkedin: ["in", "LinkedIn", "bg-[#0a66c2]"], rozee: ["RZ", "Rozee.pk", "bg-emerald-600"], indeed: ["Id", "Indeed", "bg-[#2557a7]"] };
 
@@ -33,8 +52,8 @@ function Section({ title, hint, children }) {
   return (
     <section className="space-y-3">
       <div>
-        <h2 className="font-semibold">{title}</h2>
-        {hint && <p className="text-xs text-base-content/60">{hint}</p>}
+        <h2 className="text-base font-bold tracking-tight">{title}</h2>
+        {hint && <p className="mt-0.5 text-sm text-base-content/70">{hint}</p>}
       </div>
       {children}
     </section>
@@ -42,7 +61,20 @@ function Section({ title, hint, children }) {
 }
 
 /** One step's work. The same components the agent's work shows up in. */
-function StepContent({ tab, job, onJobChanged, refreshKey }) {
+function StepContent(props) {
+  const body = <StepBody {...props} />;
+  if (!SAMPLE_CANDIDATES || !["screening", "shortlist", "interviews", "decisions", "board"].includes(props.tab)) return body;
+  return (
+    <div className="space-y-4">
+      <SampleNote />
+      {body}
+    </div>
+  );
+}
+
+function StepBody({ tab, job, onJobChanged, refreshKey }) {
+  const sample = SAMPLE_CANDIDATES;
+  const interviewsSample = useMemo(() => (sample ? sampleInterviewsFor({ id: job.id, title: job.title }) : null), [sample, job.id, job.title]);
   switch (tab) {
     case "post":
       return (
@@ -58,6 +90,7 @@ function StepContent({ tab, job, onJobChanged, refreshKey }) {
           stages={["applied"]}
           actions={["screen"]}
           refreshKey={refreshKey}
+          sample={sample}
           emptyText="No applications yet. Publish the post or share the apply link."
         />
       );
@@ -68,6 +101,7 @@ function StepContent({ tab, job, onJobChanged, refreshKey }) {
           stages={["shortlisted", "closed"]}
           actions={["shortlist"]}
           refreshKey={refreshKey}
+          sample={sample}
           emptyText="Nobody has been shortlisted yet. Screened candidates are shortlisted with the job's settings."
         />
       );
@@ -76,10 +110,16 @@ function StepContent({ tab, job, onJobChanged, refreshKey }) {
         <div className="space-y-8">
           <InterviewQuestionsEditor jobId={job.id} />
           <Section title="Invites" hint="Shortlisted candidates and their interview invites. Open a candidate to send, resend or cancel an invite.">
-            <JobCandidates jobId={job.id} stages={["shortlisted", "interview"]} refreshKey={refreshKey} emptyText="Nobody to invite yet: shortlist candidates first." />
+            <JobCandidates
+              jobId={job.id}
+              stages={["shortlisted", "interview"]}
+              refreshKey={refreshKey}
+              sample={sample}
+              emptyText="Nobody to invite yet: shortlist candidates first."
+            />
           </Section>
           <Section title="Interviews" hint="Every AI interview for this job, with its scores. Open one for the answers, the recording and the analysis.">
-            <InterviewsTable jobId={job.id} refreshKey={refreshKey} />
+            <InterviewsTable jobId={job.id} refreshKey={refreshKey} sample={interviewsSample} />
           </Section>
         </div>
       );
@@ -90,12 +130,18 @@ function StepContent({ tab, job, onJobChanged, refreshKey }) {
             <HiringDecisions jobId={job.id} refreshKey={refreshKey} />
           </Section>
           <Section title="Final shortlist and decided" hint="Who made the final shortlist, who was hired and who wasn't selected.">
-            <JobCandidates jobId={job.id} stages={["evaluation", "decision"]} refreshKey={refreshKey} emptyText="No interviewed candidates yet." />
+            <JobCandidates
+              jobId={job.id}
+              stages={["evaluation", "decision"]}
+              refreshKey={refreshKey}
+              sample={sample}
+              emptyText="No interviewed candidates yet."
+            />
           </Section>
         </div>
       );
     case "board":
-      return <PipelineBoard jobId={job.id} refreshKey={refreshKey} />;
+      return <PipelineBoard jobId={job.id} refreshKey={refreshKey} sample={sample} />;
     default:
       return null;
   }
@@ -106,43 +152,63 @@ function JobHeader({ summary, activeTab, onSelect, onAgentChanged, onLaunchAgent
   usePageCrumb(job.title); // the top bar reads "Hiring › Jobs › <title>"
   const status = JOB_STATUS[job.status] || JOB_STATUS.draft;
   const live = Object.entries(job.published || {}).filter(([, v]) => v);
+  const meta = [job.location, job.locationType, job.employmentType, job.experienceRange && `${job.experienceRange} experience`]
+    .filter(Boolean)
+    .map((v) => String(v).replace(/_/g, "-"))
+    .map((v, i) => (i === 0 ? v : v.charAt(0).toUpperCase() + v.slice(1)))
+    .join(" · ");
+  // The job's name is the page title in the top bar; this row says where it stands and holds the agent
   return (
-    <div className="space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 max-w-2xl">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold leading-tight">{job.title}</h1>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-base-200 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
-              <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} /> {status.label}
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${status.badge}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} aria-hidden="true" /> {status.label}
+          </span>
+          {meta && (
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-sm text-base-content/70">
+              <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">{meta}</span>
             </span>
-          </div>
-          {(job.location || job.employmentType || job.experienceRange) && (
-            <p className="mt-1 text-sm text-base-content/65">{[job.location, job.locationType, job.employmentType, job.experienceRange && `${job.experienceRange} experience`].filter(Boolean).map((v) => String(v).replace(/_/g, "-")).map((v, i) => (i === 0 ? v : v.charAt(0).toUpperCase() + v.slice(1))).join(" · ")}</p>
           )}
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <span className="flex flex-wrap gap-1.5">
             {live.length === 0 ? (
               job.status === "published" ? (
                 // Live on Raasta-AI's own apply page, not on an outside platform (yet)
-                <a href={`/apply/${job.id}`} target="_blank" rel="noopener noreferrer" className="rounded-full border border-base-300 px-2 py-0.5 text-xs hover:border-primary/40">Live on the apply page only</a>
-              ) : (
-                <span className="rounded-full border border-dashed border-base-300 px-2 py-0.5 text-xs text-base-content/50">Not published yet</span>
-              )
-            ) : live.map(([p, info]) => {
-              const [initials, label, color] = PLATFORM_CHIP[p] || [p, p, "bg-base-300"];
-              return (
-                <a key={p} href={info.url || undefined} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-base-300 py-0.5 pl-0.5 pr-2 text-xs hover:border-primary/40">
-                  <span className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[8px] font-bold text-white ${color}`}>{initials}</span>
-                  {label}
+                <a
+                  href={`/apply/${job.id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-full border border-base-300 bg-base-100 px-2.5 py-1 text-xs font-medium text-base-content/80 transition-colors hover:border-primary/40 hover:text-primary [[data-theme=reachly-dark]_&]:bg-base-200"
+                >
+                  Live on the apply page only
                 </a>
-              );
-            })}
-          </div>
+              ) : (
+                <span className="rounded-full border border-dashed border-base-300 px-2.5 py-1 text-xs text-base-content/60">Not published yet</span>
+              )
+            ) : (
+              live.map(([p, info]) => {
+                const [initials, label, color] = PLATFORM_CHIP[p] || [p, p, "bg-base-300"];
+                return (
+                  <a
+                    key={p}
+                    href={info.url || undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-base-300 bg-base-100 py-0.5 pl-0.5 pr-2.5 text-xs font-medium transition-colors hover:border-primary/40 [[data-theme=reachly-dark]_&]:bg-base-200"
+                  >
+                    <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-bold text-white ${color}`}>{initials}</span>
+                    {label}
+                  </a>
+                );
+              })
+            )}
+          </span>
         </div>
         <AgentSwitch agent={summary.agent} onChanged={onAgentChanged} onLaunch={onLaunchAgent} onReview={() => onSelect("overview")} stop={HIRING_STOP} />
       </header>
 
-      <Funnel stages={summary.funnel} activeTab={activeTab} onSelect={onSelect} />
-      <NextStep next={summary.next} activeTab={activeTab} onSelect={onSelect} tabs={JOB_TABS} />
+      <JobFunnel stages={summary.funnel} activeTab={activeTab} onSelect={onSelect} />
     </div>
   );
 }
@@ -153,8 +219,6 @@ function Workspace({ jobId }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const [summary, setSummary] = useState(null);
-  const [notFound, setNotFound] = useState(false);
   const [launching, setLaunching] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0); // overview, timeline and lists re-read
   const [dataKey, setDataKey] = useState(0); // step tabs re-mount (only when you ask, so nothing jumps while you edit)
@@ -162,37 +226,35 @@ function Workspace({ jobId }) {
 
   const tab = getJobTab(searchParams.get("tab"))?.key || "overview";
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/hiring/jobs/${jobId}/summary`);
-      if (res.status === 404) {
-        setNotFound(true);
-        return;
-      }
-      const json = await res.json();
-      if (res.ok) setSummary(json);
-    } catch {
-      // keep what's on screen; the next refresh tries again
-    }
-  }, [jobId]);
-
-  useEffect(() => {
-    if (ready) load();
-  }, [ready, load]);
+  // The job's summary (header, funnel, tab badges) from the shared cache: a job you've opened before shows
+  // at once. It stays in sync every 10 s while the agent works (every 30 s otherwise) for what happens
+  // elsewhere (applications arriving, interviews finishing), and right after you change something.
+  const summaryQuery = useQuery({
+    queryKey: hiringKeys.jobSummary(jobId),
+    queryFn: () => getJson(`/api/hiring/jobs/${jobId}/summary`),
+    enabled: ready,
+    staleTime: HIRING_STALE_MS,
+    retry: (count, err) => err?.status !== 404 && count < 2,
+    refetchInterval: (query) => (query.state.data?.agent?.active ? 10000 : 30000),
+  });
+  const summary = summaryQuery.data || null;
+  const notFound = summaryQuery.error?.status === 404;
+  const { refetch } = summaryQuery;
+  const load = useCallback(() => refetch(), [refetch]);
 
   useEffect(() => {
     if (jobId) rememberJob(jobId);
   }, [jobId]);
 
-  // Stay in sync: right after you change something on any tab, and every 10 s while the agent works
-  // (every 30 s otherwise) for what happens elsewhere (applications arriving, interviews finishing)
-  useRefreshAfterChanges(ready ? load : null);
+  // Right after you change something on any tab: this job's summary, and the lists, counts and decisions that
+  // may show it (screens not on display only refresh when they are opened again)
+  const refreshHiring = useHiringRefresh();
+  const afterChange = useCallback(() => {
+    load();
+    refreshHiring("candidates", jobId);
+  }, [load, refreshHiring, jobId]);
+  useRefreshAfterChanges(ready ? afterChange : null);
   const agentActive = Boolean(summary?.agent?.active);
-  useEffect(() => {
-    if (!ready) return undefined;
-    const timer = setInterval(load, agentActive ? 10000 : 30000);
-    return () => clearInterval(timer);
-  }, [ready, load, agentActive]);
 
   // While the agent works: has the job changed since this step was opened? The step is not re-read by
   // itself (that would throw away an edit in progress); a banner offers to show the changes.
@@ -213,24 +275,34 @@ function Workspace({ jobId }) {
     reloadAll();
   };
 
-  const select = useCallback((next) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (next === "overview") params.delete("tab");
-    else params.set("tab", next);
-    seenCounts.current = countsKey;
-    router.replace(`${pathname}${params.toString() ? `?${params}` : ""}`, { scroll: false });
-  }, [countsKey, pathname, router, searchParams]);
+  const select = useCallback(
+    (next) => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (next === "overview") params.delete("tab");
+      else params.set("tab", next);
+      seenCounts.current = countsKey;
+      router.replace(`${pathname}${params.toString() ? `?${params}` : ""}`, { scroll: false });
+    },
+    [countsKey, pathname, router, searchParams],
+  );
 
   if (notFound) {
     return (
       <div className="mx-auto max-w-lg p-10 text-center">
-        <p className="text-lg font-semibold">Job not found</p>
-        <p className="mt-1 text-sm text-base-content/60">It may have been deleted, or it belongs to someone else.</p>
-        <Link href={JOBS_PATH} className="btn btn-primary btn-sm mt-4">All jobs</Link>
+        <p className="text-lg font-bold tracking-tight">Job not found</p>
+        <p className="mt-1 text-sm text-base-content/70">It may have been deleted, or it belongs to someone else.</p>
+        <Link href={JOBS_PATH} className={`${CONTROL} ${CONTROL_ON} mt-4`}>
+          All jobs
+        </Link>
       </div>
     );
   }
-  if (!ready || !summary) return <div className="flex justify-center py-20"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>;
+  if (!ready || !summary)
+    return (
+      <div className="flex justify-center py-20">
+        <Loader2 className="h-7 w-7 animate-spin text-primary" />
+      </div>
+    );
 
   const { job } = summary;
   const tabInfo = getJobTab(tab);
@@ -239,35 +311,49 @@ function Workspace({ jobId }) {
   const isStep = stepIndex >= 0 || tab === "board";
 
   return (
-    <div className="max-w-7xl space-y-5 p-4 md:p-6">
-      <JobHeader
-        summary={summary}
-        activeTab={tab}
-        onSelect={select}
-        onAgentChanged={reloadAll}
-        onLaunchAgent={() => setLaunching(true)}
-      />
+    <div className="w-full space-y-6 p-4 md:p-6">
+      <JobHeader summary={summary} activeTab={tab} onSelect={select} onAgentChanged={reloadAll} onLaunchAgent={() => setLaunching(true)} />
 
-      <WorkspaceTabs activeTab={tab} badges={summary.badges} onSelect={select} tabs={JOB_TABS} label="Job steps" />
+      <JobTabs activeTab={tab} badges={summary.badges} onSelect={select} tabs={JOB_TABS} label="Job steps" />
 
       {!summary.ownedByYou && (
-        <div role="note" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-2.5 text-sm">
-          This job belongs to <span className="font-semibold">{summary.owner || "another user"}</span>. As an admin you can see and work on it here.
+        <div
+          role="note"
+          className="flex items-center gap-2.5 rounded-xl border border-base-300 bg-base-100 px-4 py-2.5 text-sm text-base-content/80 [[data-theme=reachly-dark]_&]:bg-base-200"
+        >
+          <Info className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            This job belongs to <span className="font-semibold">{summary.owner || "another user"}</span>. As an admin you can see and work on it here.
+          </span>
         </div>
       )}
 
       {isStep && (
         <div className="space-y-3">
-          <p className="max-w-3xl text-sm text-base-content/65">
-            {tabInfo.step ? <span className="font-semibold text-base-content">Step {tabInfo.step}: {tabInfo.label}. </span> : <span className="font-semibold text-base-content">{tabInfo.label}. </span>}
+          <p className="max-w-3xl text-sm text-base-content/70">
+            {tabInfo.step ? (
+              <span className="font-semibold text-base-content">
+                Step {tabInfo.step}: {tabInfo.label}.{" "}
+              </span>
+            ) : (
+              <span className="font-semibold text-base-content">{tabInfo.label}. </span>
+            )}
             {tabInfo.summary}
           </p>
-          <AgentBanner agent={summary.agent} onReview={() => select("overview")} onOpenActivity={() => select("activity")} noun="job" pausedNote={HIRING_PAUSED_NOTE} />
+          <AgentBanner
+            agent={summary.agent}
+            onReview={() => select("overview")}
+            onOpenActivity={() => select("activity")}
+            noun="job"
+            pausedNote={HIRING_PAUSED_NOTE}
+          />
           {changedSinceOpened && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-info/30 bg-info/5 px-4 py-2 text-sm">
               <RefreshCw className="h-4 w-4 text-info" />
               <span className="flex-1">This job has moved on since you opened this step (the agent is working).</span>
-              <button type="button" className="btn btn-info btn-xs" onClick={showChanges}>Show it</button>
+              <button type="button" className="btn btn-info btn-xs" onClick={showChanges}>
+                Show it
+              </button>
             </div>
           )}
         </div>
@@ -285,8 +371,8 @@ function Workspace({ jobId }) {
       )}
 
       {tab === "activity" && (
-        <section className="rounded-xl border border-base-300 bg-base-100 p-5 shadow-sm">
-          <p className="mb-4 text-sm text-base-content/65">{tabInfo.summary}</p>
+        <section className="rounded-2xl border border-base-300 bg-base-100 p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] [[data-theme=reachly-dark]_&]:bg-base-200">
+          <p className="mb-4 text-sm text-base-content/70">{tabInfo.summary}</p>
           <JobActivity jobId={job.id} refreshKey={refreshKey} live={agentActive} />
         </section>
       )}
@@ -301,19 +387,13 @@ function Workspace({ jobId }) {
 
       {stepIndex >= 0 && nextStep && (
         <div className="flex justify-end border-t border-base-300 pt-4">
-          <button type="button" className="btn btn-sm btn-outline gap-1 !normal-case" onClick={() => select(nextStep.key)}>
+          <button type="button" className={`${CONTROL} ${CONTROL_OFF}`} onClick={() => select(nextStep.key)}>
             Next: {nextStep.step}. {nextStep.label} <ArrowRight className="h-4 w-4" />
           </button>
         </div>
       )}
 
-      <JobAgentLaunch
-        jobId={job.id}
-        config={summary.agent.config}
-        open={launching}
-        onClose={() => setLaunching(false)}
-        onStarted={reloadAll}
-      />
+      <JobAgentLaunch jobId={job.id} config={summary.agent.config} open={launching} onClose={() => setLaunching(false)} onStarted={reloadAll} />
     </div>
   );
 }
@@ -322,7 +402,13 @@ function Workspace({ jobId }) {
 export default function JobWorkspacePage({ params }) {
   return (
     <DashboardShell title="Job" activeSection="recruiter-jobs">
-      <Suspense fallback={<div className="flex justify-center py-20"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>}>
+      <Suspense
+        fallback={
+          <div className="flex justify-center py-20">
+            <Loader2 className="h-7 w-7 animate-spin text-primary" />
+          </div>
+        }
+      >
         <Workspace jobId={params.jobId} />
       </Suspense>
     </DashboardShell>

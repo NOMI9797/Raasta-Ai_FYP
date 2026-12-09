@@ -7,8 +7,7 @@ import { useSession, signOut } from "next-auth/react";
 import NotificationBell from "./NotificationBell";
 import { DARK_THEME, LIGHT_THEME, applyTheme, getTheme, onThemeChange, setTheme as saveTheme } from "./theme";
 import { breadcrumbFor } from "./nav";
-import { useSystemStatus } from "@/components/system/useSystem";
-import { Moon, Sun, LogOut, Settings, ChevronRight, Presentation } from "lucide-react";
+import { Moon, Sun, LogOut, Settings, ChevronRight, ChevronDown, Presentation } from "lucide-react";
 import { getPresentation, onPresentationChange, setPresentation } from "./presentation";
 
 function initials(name, email) {
@@ -17,31 +16,7 @@ function initials(name, email) {
   return ((parts[0]?.[0] || "?") + (parts[1]?.[0] || "")).toUpperCase();
 }
 
-const STATUS = {
-  ready: { dot: "bg-success", label: "All systems ready" },
-  degraded: { dot: "bg-warning", label: "Setup needs attention" },
-  blocked: { dot: "bg-error", label: "Database or Redis is down" },
-};
-
-// One quiet place for the health of the programs behind hiring, instead of a banner on every screen
-function SystemPill({ enabled }) {
-  const { data } = useSystemStatus({ enabled, interval: 20000 });
-  const overall = data?.status?.overall;
-  if (!enabled || !overall || data?.forbidden) return null;
-  const s = STATUS[overall] || STATUS.degraded;
-  return (
-    <Link
-      href="/dashboard/recruiter/setup"
-      className="hidden sm:inline-flex items-center gap-2 h-8 px-3 rounded-full border border-base-300 bg-base-100 text-xs font-medium text-base-content/80 hover:bg-base-200 transition-colors"
-      title="Open Setup guide"
-    >
-      <span className={`h-2 w-2 rounded-full ${s.dot}`} aria-hidden="true" />
-      {s.label}
-    </Link>
-  );
-}
-
-// Breadcrumb on the left (where you are), status and account on the right.
+// Breadcrumb on the left (where you are), view controls and account on the right. Setup health shows as a dot on Setup guide in the sidebar.
 // The page itself carries the big title, so the bar does not repeat it.
 export default function TopBar({ title = "", activeSection = "", crumb = null }) {
   const { data: session, status: sessionStatus } = useSession();
@@ -72,17 +47,25 @@ export default function TopBar({ title = "", activeSection = "", crumb = null })
   };
 
   const modes = Array.isArray(session?.user?.modes) ? session.user.modes : [];
-  const showHiring = session?.user?.role === "admin" || modes.includes("recruiter");
 
-  const { section, item } = breadcrumbFor(pathname, activeSection);
+  const { item } = breadcrumbFor(pathname, activeSection);
   // On a page deeper than the nav item (one job, one interview) the item links back to its list
   // and the page adds the record's name (usePageCrumb).
   const deeper = Boolean(item && !(item.matchPaths || [item.href]).includes(pathname));
-  const crumbs = [section, item?.label || title, deeper && crumb].filter(Boolean);
+  // Just the page name (no section such as "Hiring"); a record's name follows it on deeper pages
+  const crumbs = [item?.label || title, deeper && crumb].filter(Boolean);
+  const roleLabel = session?.user?.role === "admin" ? "Admin" : modes.includes("recruiter") && modes.includes("sales") ? "Hiring & Sales" : modes.includes("recruiter") ? "Hiring" : modes.includes("sales") ? "Sales" : "";
+  const iconBtn = "h-9 w-9 inline-flex items-center justify-center rounded-lg text-base-content/70 hover:bg-base-300/70 hover:text-base-content transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
 
   return (
-    <header className="h-16 shrink-0 bg-base-100/95 backdrop-blur border-b border-base-300 px-4 md:px-6 flex items-center justify-between gap-4 z-40">
-      <nav aria-label="Breadcrumb" className="min-w-0">
+    <header className="h-16 shrink-0 bg-[#F7F8FA]/95 [[data-theme=reachly-dark]_&]:bg-base-100/95 backdrop-blur px-4 md:px-6 flex items-center justify-between gap-4 z-40">
+      <nav aria-label="Breadcrumb" className="min-w-0 flex items-center gap-3">
+        {/* The page's icon tile and its name as a heading, styled like the page headers */}
+        {item?.icon && (
+          <span className="h-10 w-10 shrink-0 rounded-xl bg-primary/10 text-primary flex items-center justify-center" aria-hidden="true">
+            <item.icon className="h-5 w-5" />
+          </span>
+        )}
         <ol className="flex items-center gap-1.5 text-sm min-w-0">
           {crumbs.map((c, i) => {
             const last = i === crumbs.length - 1;
@@ -91,10 +74,10 @@ export default function TopBar({ title = "", activeSection = "", crumb = null })
               <li key={`${c}-${i}`} className="flex items-center gap-1.5 min-w-0">
                 {i > 0 && <ChevronRight className="h-3.5 w-3.5 text-base-content/40 shrink-0" aria-hidden="true" />}
                 {href ? (
-                  <Link href={href} className="text-base-content/60 hover:text-primary truncate">{c}</Link>
+                  <Link href={href} className="text-base-content/70 hover:text-primary truncate">{c}</Link>
                 ) : (
                   <span
-                    className={last ? "font-semibold text-base-content truncate" : "text-base-content/60 truncate"}
+                    className={last ? "text-2xl font-bold tracking-tight text-base-content truncate" : "text-base-content/70 truncate"}
                     aria-current={last ? "page" : undefined}
                   >
                     {c}
@@ -106,12 +89,11 @@ export default function TopBar({ title = "", activeSection = "", crumb = null })
         </ol>
       </nav>
 
-      <div className="flex items-center gap-2">
-        <SystemPill enabled={showHiring} />
+      <div className="flex items-center gap-1">
 
         <button
           onClick={() => setPresentation(!presenting)}
-          className={`btn btn-sm btn-square ${presenting ? "btn-primary" : "btn-ghost"}`}
+          className={presenting ? `${iconBtn} bg-primary text-primary-content hover:bg-primary hover:text-primary-content` : iconBtn}
           aria-pressed={presenting}
           aria-label={presenting ? "Turn off presentation mode" : "Turn on presentation mode (bigger text for a projector)"}
           title={presenting ? "Presentation mode on" : "Presentation mode: bigger text for a projector"}
@@ -121,7 +103,7 @@ export default function TopBar({ title = "", activeSection = "", crumb = null })
 
         <button
           onClick={toggleTheme}
-          className="btn btn-ghost btn-sm btn-square"
+          className={iconBtn}
           aria-label={theme === DARK_THEME ? "Switch to light theme" : "Switch to dark theme"}
           title={theme === DARK_THEME ? "Light theme" : "Dark theme"}
         >
@@ -130,10 +112,12 @@ export default function TopBar({ title = "", activeSection = "", crumb = null })
 
         <NotificationBell />
 
+        <span className="mx-2 h-6 w-px bg-base-300" aria-hidden="true" />
+
         <div className="relative">
           <button
             onClick={() => setShowUserMenu(!showUserMenu)}
-            className="ml-1 flex items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+            className="flex items-center gap-2.5 rounded-lg py-1 pl-1 pr-2 hover:bg-base-300/70 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
             aria-label="Account menu"
             aria-haspopup="menu"
             aria-expanded={showUserMenu}
@@ -148,6 +132,13 @@ export default function TopBar({ title = "", activeSection = "", crumb = null })
                 {initials(session?.user?.name, session?.user?.email)}
               </span>
             )}
+            {session?.user && (
+              <span className="hidden lg:flex flex-col items-start leading-tight text-left max-w-[10rem]">
+                <span className="text-sm font-semibold text-base-content truncate max-w-full">{session.user.name || session.user.email}</span>
+                {roleLabel && <span className="text-xs text-base-content/60">{roleLabel}</span>}
+              </span>
+            )}
+            <ChevronDown className="hidden lg:block h-4 w-4 text-base-content/50" aria-hidden="true" />
           </button>
 
           {showUserMenu && (

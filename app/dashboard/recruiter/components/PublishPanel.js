@@ -6,10 +6,20 @@ import toast from "react-hot-toast";
 import { AlertTriangle, CheckCircle2, ClipboardCopy, ExternalLink, Loader2, Save, Send, Sparkles, X } from "lucide-react";
 import { useDialog } from "@/components/ui/DialogProvider";
 import { ackConfirmations, detectPoster, pollConfirmations, sendKit } from "@/libs/poster-bridge";
+import { CONTROL, CONTROL_OFF, CONTROL_ON, SELECT } from "@/components/ui/dashboard";
 import PostingEngine from "./PostingEngine";
 import { formatAgo, formatDateTime } from "./format";
 
 const PLATFORMS_PAGE = "/dashboard/platforms";
+
+// Dashboard design pieces for this panel
+const PANEL = "rounded-2xl border border-base-300 bg-base-100 shadow-[0_1px_2px_rgba(16,24,40,0.04)] [[data-theme=reachly-dark]_&]:bg-base-200";
+const PILL = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap";
+const SMALL = "h-8 px-3";
+const GHOST =
+  "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-base-content/70 transition-colors hover:bg-base-200 hover:text-base-content disabled:opacity-50 [[data-theme=reachly-dark]_&]:hover:bg-base-300/40";
+const FIELD =
+  "w-full rounded-lg border border-base-300 bg-base-100 px-3 text-sm outline-none transition-colors placeholder:text-base-content/50 focus:border-primary/50 [[data-theme=reachly-dark]_&]:bg-base-200";
 
 async function api(url, options) {
   const res = await fetch(url, options);
@@ -22,12 +32,24 @@ const json = (method, body) => ({ method, headers: { "Content-Type": "applicatio
 
 function ConnectionChip({ connection }) {
   if (connection.status === "connected") {
-    return <span className="badge badge-sm badge-success badge-outline gap-1"><CheckCircle2 className="h-3 w-3" /> {connection.accountName || "Connected"}</span>;
+    return (
+      <span className={`${PILL} bg-success/10 text-success`}>
+        <CheckCircle2 className="h-3 w-3" /> {connection.accountName || "Connected"}
+      </span>
+    );
   }
   if (connection.status === "inactive") {
-    return <Link href={PLATFORMS_PAGE} className="badge badge-sm badge-warning badge-outline">Connected but switched off</Link>;
+    return (
+      <Link href={PLATFORMS_PAGE} className={`${PILL} bg-warning/15 text-warning hover:underline`}>
+        Connected but switched off
+      </Link>
+    );
   }
-  return <Link href={PLATFORMS_PAGE} className="badge badge-sm badge-ghost">Not connected. Connect</Link>;
+  return (
+    <Link href={PLATFORMS_PAGE} className={`${PILL} bg-base-200 text-base-content/70 hover:text-primary [[data-theme=reachly-dark]_&]:bg-base-300/40`}>
+      Not connected. Connect
+    </Link>
+  );
 }
 
 // Why the automatic Publish button is unavailable (null = available)
@@ -42,139 +64,182 @@ function blockedReason(p, text, over) {
   return null;
 }
 
-function PlatformCard({ job, p, text, busy, handoff, poster, onText, onSave, onGenerate, onPublish, onHandoff, onHandoffLink, onConfirmHandoff, onAccount, onSaveFirst, onEngineFinished }) {
+function PlatformCard({
+  job,
+  p,
+  text,
+  busy,
+  handoff,
+  poster,
+  onText,
+  onSave,
+  onGenerate,
+  onPublish,
+  onHandoff,
+  onHandoffLink,
+  onConfirmHandoff,
+  onAccount,
+  onSaveFirst,
+  onEngineFinished,
+}) {
   const dirty = text !== p.post.text;
   const over = text.length > p.maxChars;
   const reason = blockedReason(p, text, over);
   const working = (name) => busy === `${name}:${p.id}`;
-  const failed = p.latest && ["failed", "needs_login", "unconfirmed"].includes(p.latest.status) && (!p.published || new Date(p.latest.at) > new Date(p.published.at || 0));
+  const failed =
+    p.latest && ["failed", "needs_login", "unconfirmed"].includes(p.latest.status) && (!p.published || new Date(p.latest.at) > new Date(p.published.at || 0));
   const awaitingHandoff = (handoff || p.latest?.status === "handed_off") && !(p.published && new Date(p.published.at) > new Date(p.latest?.at || 0));
 
   return (
-    <section className="rounded-xl border border-base-300 bg-base-100 p-4 space-y-3" aria-label={p.label}>
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="font-semibold">{p.label}</h3>
+    <section className={PANEL} aria-label={p.label}>
+      <header className="flex flex-wrap items-center gap-2.5 border-b border-base-300 px-5 py-3.5">
+        <span
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/[0.08] text-xs font-bold uppercase text-primary"
+          aria-hidden="true"
+        >
+          {p.label.charAt(0)}
+        </span>
+        <h3 className="text-[15px] font-bold tracking-tight">{p.label}</h3>
         {p.autoPost.available && <ConnectionChip connection={p.connection} />}
         {p.published && (
-          <span className="badge badge-sm badge-success gap-1">
+          <span className={`${PILL} bg-success/10 text-success`}>
             <CheckCircle2 className="h-3 w-3" /> Published {p.published.at ? formatAgo(p.published.at) : ""}
             {p.published.url && (
-              <a href={p.published.url} target="_blank" rel="noopener noreferrer" aria-label={`Open the ${p.label} post`}><ExternalLink className="h-3 w-3" /></a>
+              <a href={p.published.url} target="_blank" rel="noopener noreferrer" aria-label={`Open the ${p.label} post`}>
+                <ExternalLink className="h-3 w-3" />
+              </a>
             )}
           </span>
         )}
-      </div>
-      <p className="text-xs text-base-content/60">{p.summary}</p>
+      </header>
+      <div className="space-y-4 p-5">
+        <p className="text-sm text-base-content/70">{p.summary}</p>
 
-      {p.autoPost.available && p.connection.accounts.filter((a) => a.isActive).length > 1 && (
-        <label className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-base-content/70">Post with account</span>
-          <select
-            className="select select-bordered select-sm"
-            value={p.connection.accountId || ""}
-            onChange={(e) => onAccount(e.target.value)}
-            disabled={Boolean(busy)}
-          >
-            {!p.connection.accountId && <option value="">Choose an account</option>}
-            {p.connection.accounts.filter((a) => a.isActive).map((a) => (
-              <option key={a.id} value={a.id}>{a.name}{a.own ? "" : " (team)"}</option>
-            ))}
-          </select>
-        </label>
-      )}
+        {p.autoPost.available && p.connection.accounts.filter((a) => a.isActive).length > 1 && (
+          <label className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-base-content/70">Post with account</span>
+            <select className={SELECT} value={p.connection.accountId || ""} onChange={(e) => onAccount(e.target.value)} disabled={Boolean(busy)}>
+              {!p.connection.accountId && <option value="">Choose an account</option>}
+              {p.connection.accounts
+                .filter((a) => a.isActive)
+                .map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                    {a.own ? "" : " (team)"}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
 
-      <div>
-        <textarea
-          className="textarea textarea-bordered w-full text-sm leading-relaxed min-h-[11rem]"
-          value={text}
-          onChange={(e) => onText(e.target.value)}
-          placeholder={`No ${p.label} post yet. Generate one with AI or write it here.`}
-          aria-label={`${p.label} post`}
-        />
-        <div className="flex flex-wrap items-center justify-between gap-2 mt-1">
-          <span className={`text-xs ${over ? "text-error font-semibold" : "text-base-content/50"}`}>{text.length} / {p.maxChars} characters</span>
-          <div className="flex gap-1">
-            {dirty && (
-              <button type="button" className="btn !normal-case btn-ghost btn-xs gap-1" onClick={onSave} disabled={Boolean(busy)}>
-                {working("save") ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />} Save edits
+        <div>
+          <textarea
+            className={`${FIELD} min-h-[11rem] py-2.5 leading-relaxed`}
+            value={text}
+            onChange={(e) => onText(e.target.value)}
+            placeholder={`No ${p.label} post yet. Generate one with AI or write it here.`}
+            aria-label={`${p.label} post`}
+          />
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+            <span className={`text-xs tabular-nums ${over ? "font-semibold text-error" : "text-base-content/60"}`}>
+              {text.length} / {p.maxChars} characters
+            </span>
+            <div className="flex gap-1">
+              {dirty && (
+                <button type="button" className={GHOST} onClick={onSave} disabled={Boolean(busy)}>
+                  {working("save") ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />} Save edits
+                </button>
+              )}
+              <button type="button" className={`${GHOST} text-primary hover:text-primary`} onClick={onGenerate} disabled={Boolean(busy)}>
+                {working("generate") ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                {text.trim() ? "Rewrite with AI" : "Write with AI"}
               </button>
-            )}
-            <button type="button" className="btn !normal-case btn-ghost btn-xs gap-1" onClick={onGenerate} disabled={Boolean(busy)}>
-              {working("generate") ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-              {text.trim() ? "Rewrite with AI" : "Write with AI"}
-            </button>
+            </div>
           </div>
         </div>
+
+        {failed && (
+          <div className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+            <div>
+              <p>
+                {p.latest.status === "needs_login"
+                  ? `${p.label} asked for a sign-in check, so nothing was posted.`
+                  : p.latest.status === "unconfirmed"
+                    ? `Check ${p.label} before posting again: it may already be live.`
+                    : "The last attempt did not go through."}
+              </p>
+              {p.latest.error && <p className="mt-0.5 text-xs text-base-content/70">{p.latest.error}</p>}
+              {p.latest.status === "needs_login" && (
+                <Link href={PLATFORMS_PAGE} className="text-xs font-semibold text-primary hover:underline">
+                  Reconnect the account
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={`${CONTROL} ${CONTROL_ON} disabled:cursor-not-allowed disabled:opacity-50`}
+            onClick={onPublish}
+            disabled={Boolean(busy) || Boolean(reason)}
+            title={reason || `Post to the connected ${p.label} account now`}
+          >
+            {working("publish") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            {p.published ? `Post again to ${p.label}` : `Post to ${p.label}`}
+          </button>
+          <button
+            type="button"
+            className={`${CONTROL} ${CONTROL_OFF} disabled:cursor-not-allowed disabled:opacity-50`}
+            onClick={onHandoff}
+            disabled={Boolean(busy) || !text.trim() || over}
+            title={`Copies the post and opens ${p.label}, where you press Post yourself`}
+          >
+            {working("handoff") ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardCopy className="h-4 w-4" />}
+            Copy and open {p.label}
+          </button>
+        </div>
+        {reason && (p.connection.status === "connected" || !p.autoPost.available) && <p className="text-xs text-base-content/70">{reason}</p>}
+        {p.autoPost.available && p.connection.status === "connected" && (
+          <p className="text-xs text-base-content/60">
+            Automatic posts in the last 24 hours: {p.guard.usedToday} of {p.guard.dailyCap}
+          </p>
+        )}
+
+        {p.assisted && (
+          <p className="text-xs text-base-content/70">
+            {poster.installed
+              ? `Raasta-AI Poster ${poster.version ? `v${poster.version} ` : ""}is connected: Copy and open also sends every field (title, location, pay, description) to the panel it shows beside ${p.label}'s form.`
+              : "Tip: the Raasta-AI Poster browser extension shows every field beside the form, with a Copy and a Fill button for each (see extensions/raasta-poster/README.md). Reload this page after installing it."}
+          </p>
+        )}
+
+        {p.engine?.available && <PostingEngine job={job} platform={p} text={text} over={over} onBeforeStart={onSaveFirst} onFinished={onEngineFinished} />}
+
+        {awaitingHandoff && (
+          <div className="space-y-2.5 rounded-xl border border-primary/20 bg-primary/[0.04] p-4 text-sm">
+            <p>
+              Posted it on {p.label}
+              {p.latest?.at ? ` (copied ${formatDateTime(p.latest.at)})` : ""}? Save the link so you can find it later. It is optional.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="url"
+                className={`${FIELD} h-8 min-w-[12rem] flex-1`}
+                placeholder={`Link to your ${p.label} post`}
+                value={handoff?.link || ""}
+                onChange={(e) => onHandoffLink(e.target.value)}
+                aria-label={`Link to your ${p.label} post`}
+              />
+              <button type="button" className={`${CONTROL} ${CONTROL_ON} ${SMALL}`} onClick={onConfirmHandoff} disabled={Boolean(busy)}>
+                {working("confirm") ? <Loader2 className="h-4 w-4 animate-spin" /> : "I posted it"}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
-
-      {failed && (
-        <div className="alert alert-warning py-2 text-sm items-start">
-          <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-          <div>
-            <p>{p.latest.status === "needs_login" ? `${p.label} asked for a sign-in check, so nothing was posted.` : p.latest.status === "unconfirmed" ? `Check ${p.label} before posting again: it may already be live.` : "The last attempt did not go through."}</p>
-            {p.latest.error && <p className="text-xs opacity-80 mt-0.5">{p.latest.error}</p>}
-            {p.latest.status === "needs_login" && <Link href={PLATFORMS_PAGE} className="link text-xs">Reconnect the account</Link>}
-          </div>
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          className="btn !normal-case btn-primary btn-sm gap-1"
-          onClick={onPublish}
-          disabled={Boolean(busy) || Boolean(reason)}
-          title={reason || `Post to the connected ${p.label} account now`}
-        >
-          {working("publish") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          {p.published ? `Post again to ${p.label}` : `Post to ${p.label}`}
-        </button>
-        <button
-          type="button"
-          className="btn !normal-case btn-outline btn-sm gap-1"
-          onClick={onHandoff}
-          disabled={Boolean(busy) || !text.trim() || over}
-          title={`Copies the post and opens ${p.label}, where you press Post yourself`}
-        >
-          {working("handoff") ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardCopy className="h-4 w-4" />}
-          Copy and open {p.label}
-        </button>
-      </div>
-      {reason && (p.connection.status === "connected" || !p.autoPost.available) && <p className="text-xs text-base-content/60">{reason}</p>}
-      {p.autoPost.available && p.connection.status === "connected" && (
-        <p className="text-xs text-base-content/50">Automatic posts in the last 24 hours: {p.guard.usedToday} of {p.guard.dailyCap}</p>
-      )}
-
-      {p.assisted && (
-        <p className="text-xs text-base-content/60">
-          {poster.installed
-            ? `Raasta-AI Poster ${poster.version ? `v${poster.version} ` : ""}is connected: Copy and open also sends every field (title, location, pay, description) to the panel it shows beside ${p.label}'s form.`
-            : "Tip: the Raasta-AI Poster browser extension shows every field beside the form, with a Copy and a Fill button for each (see extensions/raasta-poster/README.md). Reload this page after installing it."}
-        </p>
-      )}
-
-      {p.engine?.available && (
-        <PostingEngine job={job} platform={p} text={text} over={over} onBeforeStart={onSaveFirst} onFinished={onEngineFinished} />
-      )}
-
-      {awaitingHandoff && (
-        <div className="rounded-lg bg-base-200 p-3 space-y-2 text-sm">
-          <p>Posted it on {p.label}{p.latest?.at ? ` (copied ${formatDateTime(p.latest.at)})` : ""}? Save the link so you can find it later. It is optional.</p>
-          <div className="flex flex-wrap gap-2">
-            <input
-              type="url"
-              className="input input-bordered input-sm flex-1 min-w-[12rem]"
-              placeholder={`Link to your ${p.label} post`}
-              value={handoff?.link || ""}
-              onChange={(e) => onHandoffLink(e.target.value)}
-              aria-label={`Link to your ${p.label} post`}
-            />
-            <button type="button" className="btn !normal-case btn-primary btn-sm" onClick={onConfirmHandoff} disabled={Boolean(busy)}>
-              {working("confirm") ? <Loader2 className="h-4 w-4 animate-spin" /> : "I posted it"}
-            </button>
-          </div>
-        </div>
-      )}
     </section>
   );
 }
@@ -304,12 +369,13 @@ export default function PublishPanel({ job, onClose, onChanged, inline = false }
     await api(`/api/hiring/jobs/${job.id}`, json("PATCH", { [p.field]: drafts[p.id] }));
   };
 
-  const save = (p) => run("save", p.id, async () => {
-    await saveDraft(p);
-    toast.success(`${p.label} post saved`);
-    await load();
-    onChanged?.();
-  });
+  const save = (p) =>
+    run("save", p.id, async () => {
+      await saveDraft(p);
+      toast.success(`${p.label} post saved`);
+      await load();
+      onChanged?.();
+    });
 
   const generate = async (target) => {
     const list = target === "all" ? platforms : [byId(target)];
@@ -400,7 +466,10 @@ export default function PublishPanel({ job, onClose, onChanged, inline = false }
           await saveDraft(p);
         }
       }
-      const data = await api(`/api/hiring/jobs/${job.id}/publish`, json("POST", { platforms: connected.map((p) => p.id), mode: "auto", accountIds: picksRef.current }));
+      const data = await api(
+        `/api/hiring/jobs/${job.id}/publish`,
+        json("POST", { platforms: connected.map((p) => p.id), mode: "auto", accountIds: picksRef.current }),
+      );
       results = data.results;
     });
     if (results) await report(results);
@@ -437,9 +506,13 @@ export default function PublishPanel({ job, onClose, onChanged, inline = false }
         if (tab) tab.location.href = result.handoffUrl;
         else window.open(result.handoffUrl, "_blank", "noopener,noreferrer");
         setHandoffs((prev) => ({ ...prev, [p.id]: { link: "" } }));
-        toast.success(sent
-          ? `Fields sent to Raasta-AI Poster. Open ${p.label}'s post form: its panel lists every field. You press Post.`
-          : copied ? `Post copied. Paste it into ${p.label} and press Post.` : `Opened ${p.label}. Copy the text from the box and paste it there.`);
+        toast.success(
+          sent
+            ? `Fields sent to Raasta-AI Poster. Open ${p.label}'s post form: its panel lists every field. You press Post.`
+            : copied
+              ? `Post copied. Paste it into ${p.label} and press Post.`
+              : `Opened ${p.label}. Copy the text from the box and paste it there.`,
+        );
         await load();
       } catch (error) {
         tab?.close();
@@ -448,37 +521,53 @@ export default function PublishPanel({ job, onClose, onChanged, inline = false }
     });
   };
 
-  const confirmHandoff = (p) => run("confirm", p.id, async () => {
-    await api(`/api/hiring/jobs/${job.id}/publish/confirm`, json("POST", { platform: p.id, postUrl: handoffs[p.id]?.link || "" }));
-    setHandoffs((prev) => {
-      const next = { ...prev };
-      delete next[p.id];
-      return next;
+  const confirmHandoff = (p) =>
+    run("confirm", p.id, async () => {
+      await api(`/api/hiring/jobs/${job.id}/publish/confirm`, json("POST", { platform: p.id, postUrl: handoffs[p.id]?.link || "" }));
+      setHandoffs((prev) => {
+        const next = { ...prev };
+        delete next[p.id];
+        return next;
+      });
+      toast.success(`Marked as posted on ${p.label}`);
+      await load();
+      onChanged?.();
     });
-    toast.success(`Marked as posted on ${p.label}`);
-    await load();
-    onChanged?.();
-  });
 
-  const limits = (platforms || []).filter((p) => p.autoPost.available).map((p) => `${p.label} ${p.guard.dailyCap} a day`).join(", ");
+  const limits = (platforms || [])
+    .filter((p) => p.autoPost.available)
+    .map((p) => `${p.label} ${p.guard.dailyCap} a day`)
+    .join(", ");
 
   const content = (
-    <div className={inline ? "space-y-4" : "p-5 space-y-4 max-h-[70vh] overflow-y-auto"}>
-      {!platforms && !loadError && <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" size={24} /></div>}
+    <div className={inline ? "space-y-5" : "max-h-[70vh] space-y-5 overflow-y-auto bg-base-200/40 p-5 [[data-theme=reachly-dark]_&]:bg-base-100"}>
+      {!platforms && !loadError && (
+        <div className="flex justify-center py-10">
+          <Loader2 className="animate-spin text-primary" size={24} />
+        </div>
+      )}
       {loadError && (
-        <div className="alert alert-error text-sm">
-          <span>{loadError}</span>
-          <button type="button" className="btn !normal-case btn-sm" onClick={load}>Try again</button>
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-error/30 bg-error/10 px-4 py-3 text-sm">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-error" />
+          <span className="flex-1">{loadError}</span>
+          <button type="button" className={`${CONTROL} ${CONTROL_OFF} ${SMALL}`} onClick={load}>
+            Try again
+          </button>
         </div>
       )}
       {platforms && (
         <>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn !normal-case btn-primary btn-sm gap-1" onClick={publishAll} disabled={Boolean(busy) || connected.length === 0}>
+            <button
+              type="button"
+              className={`${CONTROL} ${CONTROL_ON} disabled:cursor-not-allowed disabled:opacity-50`}
+              onClick={publishAll}
+              disabled={Boolean(busy) || connected.length === 0}
+            >
               {busy === "publish:all" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               Post to all connected ({connected.length})
             </button>
-            <button type="button" className="btn !normal-case btn-ghost btn-sm gap-1" onClick={() => generate("all")} disabled={Boolean(busy)}>
+            <button type="button" className={`${CONTROL} ${CONTROL_OFF} disabled:opacity-50`} onClick={() => generate("all")} disabled={Boolean(busy)}>
               {busy === "generate:all" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
               Write posts for every platform
             </button>
@@ -501,13 +590,19 @@ export default function PublishPanel({ job, onClose, onChanged, inline = false }
               onHandoffLink={(link) => setHandoffs((prev) => ({ ...prev, [p.id]: { link } }))}
               onConfirmHandoff={() => confirmHandoff(p)}
               onAccount={(accountId) => pickAccount(p.id, accountId)}
-              onSaveFirst={async () => { if (drafts[p.id] !== p.post.text) await saveDraft(p); }}
-              onEngineFinished={async () => { await load(); onChanged?.(); }}
+              onSaveFirst={async () => {
+                if (drafts[p.id] !== p.post.text) await saveDraft(p);
+              }}
+              onEngineFinished={async () => {
+                await load();
+                onChanged?.();
+              }}
             />
           ))}
 
-          <p className="text-xs text-base-content/50">
-            To keep your accounts in good standing, automatic posting is limited per account ({limits}) and stops at the first sign-in or security check. Copy and open is never limited.
+          <p className="text-xs text-base-content/60">
+            To keep your accounts in good standing, automatic posting is limited per account ({limits}) and stops at the first sign-in or security check. Copy
+            and open is never limited.
           </p>
         </>
       )}
@@ -517,7 +612,7 @@ export default function PublishPanel({ job, onClose, onChanged, inline = false }
   if (inline) {
     return (
       <section className="space-y-4" aria-label="Publish this job">
-        <p className="text-sm text-base-content/60">Each platform gets its own post. Post through a connected account, or copy it and post it yourself.</p>
+        <p className="text-sm text-base-content/70">Each platform gets its own post. Post through a connected account, or copy it and post it yourself.</p>
         {content}
       </section>
     );
@@ -536,18 +631,33 @@ export default function PublishPanel({ job, onClose, onChanged, inline = false }
         if (event.target === dialogRef.current && !busy) onClose();
       }}
     >
-      <div className="modal-box w-11/12 max-w-3xl p-0">
-        <div className="flex items-start justify-between gap-3 p-5 border-b border-base-300">
-          <div className="min-w-0">
-            <h2 id="publish-title" className="text-lg font-semibold truncate">Publish &ldquo;{job.title}&rdquo;</h2>
-            <p className="text-sm text-base-content/60">Each platform gets its own post. Post through a connected account, or copy it and post it yourself.</p>
+      <div className="modal-box w-11/12 max-w-3xl overflow-hidden rounded-2xl p-0 [[data-theme=reachly-dark]_&]:bg-base-200">
+        <div className="flex items-start justify-between gap-3 border-b border-base-300 p-5">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/[0.08] text-primary">
+              <Send className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2 id="publish-title" className="truncate text-lg font-bold tracking-tight">
+                Publish &ldquo;{job.title}&rdquo;
+              </h2>
+              <p className="text-sm text-base-content/70">
+                Each platform gets its own post. Post through a connected account, or copy it and post it yourself.
+              </p>
+            </div>
           </div>
-          <button type="button" className="btn !normal-case btn-ghost btn-sm btn-circle" onClick={onClose} disabled={Boolean(busy)} aria-label="Close">
+          <button
+            type="button"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-base-content/60 transition-colors hover:bg-base-200 hover:text-base-content"
+            onClick={onClose}
+            disabled={Boolean(busy)}
+            aria-label="Close"
+          >
             <X size={18} />
           </button>
         </div>
 
-{content}
+        {content}
       </div>
     </dialog>
   );
