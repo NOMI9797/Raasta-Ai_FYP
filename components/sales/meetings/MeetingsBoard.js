@@ -215,7 +215,7 @@ export default function MeetingsBoard({ campaignId = null }) {
   const [view, setView] = useState("all");
   const [campaign, setCampaign] = useState("all");
 
-  // The meetings, cached (docs/ai-hiring/21 §9): coming back shows them at once and refreshes them
+  // The meetings, cached (docs/ai-hiring/21 §11): coming back shows them at once and refreshes them
   const [data, , reload, meetingsQuery] = useSalesData(salesKeys.meetings(campaignId), `/api/sales/meetings${campaignId ? `?campaign=${campaignId}` : ""}`);
   const loadError = meetingsQuery.error;
   useEffect(() => {

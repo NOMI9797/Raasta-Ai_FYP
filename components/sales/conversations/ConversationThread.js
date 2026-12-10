@@ -174,7 +174,7 @@ export default function ConversationThread({ leadId, onChanged }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const scroller = useRef(null);
 
-  // The thread, cached per lead (docs/ai-hiring/21 §9), so opening a conversation again is instant.
+  // The thread, cached per lead (docs/ai-hiring/21 §11), so opening a conversation again is instant.
   // The agent answers in the background, so the open thread is read again every 15 s (quietly: a failed
   // background read keeps what's on screen).
   const [data, , reload, threadQuery] = useSalesData(salesKeys.conversation(leadId), `/api/sales/conversations/${leadId}`, {

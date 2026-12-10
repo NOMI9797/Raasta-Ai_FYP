@@ -19,7 +19,7 @@ const COLUMNS = [
 
 /** Where each LinkedIn lead of the campaign is: invite → connected → messaged. */
 export default function LinkedInOutreachBoard({ campaignId }) {
-  // The campaign's leads, cached and shared with Find and Research (docs/ai-hiring/21 §9)
+  // The campaign's leads, cached and shared with Find and Research (docs/ai-hiring/21 §11)
   const [data, , , leadsQuery] = useSalesData(salesKeys.campaignLeads(campaignId), `/api/campaigns/${campaignId}/leads`, { enabled: Boolean(campaignId) });
   const loading = leadsQuery.isLoading;
   const leads = useMemo(() => (data?.leads || []).filter((l) => (l.source || "linkedin") === "linkedin"), [data]);

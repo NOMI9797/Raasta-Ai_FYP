@@ -534,9 +534,19 @@ export async function handleInviteModal(page) {
       'div[role="dialog"]:has(button:text("Add a note"))'
     ];
     
-    for (const selector of inviteModalSelectors) {
+    // LinkedIn's 2026 layout: the box is found by its buttons (role and visible name), since its
+    // container changed and can match twice. Each check takes .first(): a locator matching two
+    // elements throws in strict mode, which used to read as "no modal" (Aleena Khan, 10 Dec 2026).
+    const byButton = page.getByRole('button', { name: /send without a note|add a note/i }).first();
+    try {
+      await byButton.waitFor({ state: 'visible', timeout: 5000 });
+      modalVisible = true;
+    } catch (e) {
+      // fall through to the older container selectors
+    }
+    for (const selector of modalVisible ? [] : inviteModalSelectors) {
       try {
-        if (await page.locator(selector).isVisible({ timeout: 1000 })) {
+        if (await page.locator(selector).first().isVisible()) {
           modalVisible = true;
           break;
         }
@@ -557,8 +567,11 @@ export async function handleInviteModal(page) {
   
   // Always send without a note
   try {
-    const sendWithoutNoteBtn = page.locator('button:has-text("Send without a note")').first();
-    if (await sendWithoutNoteBtn.isVisible()) {
+    let sendWithoutNoteBtn = page.getByRole('button', { name: /send without a note/i }).first();
+    if (!(await sendWithoutNoteBtn.isVisible().catch(() => false))) {
+      sendWithoutNoteBtn = page.locator('button:has-text("Send without a note")').first();
+    }
+    if (await sendWithoutNoteBtn.isVisible().catch(() => false)) {
       console.log(`📨 Sending invitation without note...`);
       await sendWithoutNoteBtn.click();
       

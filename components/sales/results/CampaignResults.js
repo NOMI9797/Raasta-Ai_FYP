@@ -139,7 +139,7 @@ function StackedBar({ items }) {
 
 /** Step 7 of a campaign: what worked, per platform. */
 export default function CampaignResults({ campaign, platform }) {
-  // The campaign's results, cached (docs/ai-hiring/21 §9); a failed refresh keeps the numbers on screen
+  // The campaign's results, cached (docs/ai-hiring/21 §11); a failed refresh keeps the numbers on screen
   const [data, , , resultsQuery] = useSalesData(salesKeys.results(campaign.id), `/api/sales/results?campaign=${campaign.id}`);
   const error = !data && resultsQuery.error ? resultsQuery.error.message || "Could not load results" : null;
 

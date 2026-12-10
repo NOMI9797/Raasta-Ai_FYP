@@ -230,7 +230,7 @@ export default function SalesApprovals({ onCountChange, campaignId = null, showC
   const [bulkBusy, setBulkBusy] = useState(false);
   const [filter, setFilter] = useState("all");
 
-  // What waits for you, cached (docs/ai-hiring/21 §9); re-read when the campaign page asks (refreshKey)
+  // What waits for you, cached (docs/ai-hiring/21 §11); re-read when the campaign page asks (refreshKey)
   const [data, setData, reload, inboxQuery] = useSalesData(salesKeys.approvals(campaignId), `/api/sales/agent/inbox${campaignId ? `?campaign=${campaignId}` : ""}`);
   useReloadOn(refreshKey, reload);
   const failed = inboxQuery.isError;

@@ -11,6 +11,7 @@ export const NOTIFICATION_TYPES = {
   AGENT_RUN_FINISHED: "agent_run_finished",
   AGENT_RUN_FAILED: "agent_run_failed",
   AGENT_NEEDS_APPROVAL: "agent_needs_approval",
+  AGENT_NOTHING_TO_SEND: "agent_nothing_to_send",
   SALES_REPLY: "sales_reply",
   MEETING_BOOKED: "meeting_booked",
 };

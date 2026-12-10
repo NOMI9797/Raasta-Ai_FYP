@@ -127,32 +127,44 @@ export function AgentLaunchModal({ campaignId, open, onClose, onStarted }) {
 
   if (!open) return null;
   return (
-    <div className="modal modal-open" role="dialog" aria-modal="true" aria-label="Start the sales agent">
-      <div className="modal-box max-w-3xl">
-        <div className="mb-4 flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Bot className="h-5 w-5" /></span>
-          <div className="flex-1">
-            <h3 className="text-lg font-semibold">Start the agent on this campaign</h3>
-            <p className="text-sm text-base-content/60">It does the same steps you do here: research, scoring, writing, sending and answering replies. Its work appears in each tab and in the timeline.</p>
-          </div>
-          <button type="button" className="btn btn-ghost btn-sm btn-circle" onClick={onClose} aria-label="Close"><X className="h-4 w-4" /></button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Start the sales agent">
+      <button type="button" className="absolute inset-0 cursor-default" aria-label="Close" onClick={onClose} />
+      <div className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-2xl [[data-theme=reachly-dark]_&]:bg-base-200">
+        <div className="flex items-center gap-3 border-b border-base-300 px-5 py-4">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Bot className="h-5 w-5" /></span>
+          <h3
+            className="flex-1 font-bold tracking-tight"
+            title="It does the same steps you do here: research, scoring, writing, sending and answering replies. Its work appears in each tab and in the timeline."
+          >
+            Start the agent on this campaign
+          </h3>
+          <button
+            type="button"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-base-300 text-base-content/70 hover:border-primary/30 hover:text-primary"
+            onClick={onClose}
+            aria-label="Close"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
-        {!info ? (
-          <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
-        ) : (
-          <LaunchSalesAgent
-            bare
-            campaignId={campaignId}
-            setup={info.setup}
-            defaults={info.defaults}
-            onStarted={() => {
-              onStarted?.();
-              onClose();
-            }}
-          />
-        )}
+        <div className="overflow-y-auto">
+          {!info ? (
+            <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+          ) : (
+            <LaunchSalesAgent
+              bare
+              campaignId={campaignId}
+              setup={info.setup}
+              defaults={info.defaults}
+              onCancel={onClose}
+              onStarted={() => {
+                onStarted?.();
+                onClose();
+              }}
+            />
+          )}
+        </div>
       </div>
-      <button type="button" className="modal-backdrop" aria-label="Close" onClick={onClose} />
     </div>
   );
 }

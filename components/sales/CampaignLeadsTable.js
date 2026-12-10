@@ -14,7 +14,7 @@ export default function CampaignLeadsTable({ campaignId, platform, refreshKey = 
   const [query, setQuery] = useState("");
   const isCompany = PLATFORM_KIND[platform] === "company";
 
-  // The campaign's leads, cached and shared with Research and Outreach (docs/ai-hiring/21 §9)
+  // The campaign's leads, cached and shared with Research and Outreach (docs/ai-hiring/21 §11)
   const [data, , reload, leadsQuery] = useSalesData(salesKeys.campaignLeads(campaignId), `/api/campaigns/${campaignId}/leads`, { enabled: Boolean(campaignId) });
   useReloadOn(refreshKey, reload);
   const loading = leadsQuery.isLoading;
@@ -29,13 +29,13 @@ export default function CampaignLeadsTable({ campaignId, platform, refreshKey = 
 
   return (
     <section className={TABLE_PANEL}>
-      <header className="flex flex-wrap items-center gap-3 border-b border-base-300 px-4 py-3">
+      <header className="flex flex-wrap items-center gap-3 border-b border-base-300 bg-base-200/60 px-5 py-3 [[data-theme=reachly-dark]_&]:bg-base-300/30">
         <IconChip icon={Users} size="sm" />
-        <h2 className="text-[15px] font-bold tracking-tight">{heading || `${isCompany ? "Companies" : "People"} from ${label} in this campaign`}</h2>
+        <h2 className="text-sm font-bold tracking-tight" title={`${isCompany ? "Companies" : "People"} from ${label} in this campaign`}>{heading || (isCompany ? `Companies · ${label}` : "People")}</h2>
         {!loading && <span className="rounded-full bg-base-200 px-2 py-0.5 text-xs font-semibold tabular-nums text-base-content/70 [[data-theme=reachly-dark]_&]:bg-base-300/40">{leads.length}</span>}
         <span className="flex-1" />
         {leads.length > 5 && (
-          <label className="flex h-9 w-full items-center gap-2 rounded-lg border border-base-300 bg-base-100 px-3 text-sm transition-colors focus-within:border-primary/50 sm:w-64 [[data-theme=reachly-dark]_&]:bg-base-200">
+          <label className="flex h-8 w-full items-center gap-2 rounded-lg border border-base-300 bg-base-100 px-3 text-xs transition-colors focus-within:border-primary/50 sm:w-60 [[data-theme=reachly-dark]_&]:bg-base-200">
             <Search className="h-4 w-4 text-base-content/60" aria-hidden="true" />
             <input className="grow bg-transparent outline-none placeholder:text-base-content/50" aria-label={isCompany ? "Search companies" : "Search people"} placeholder={isCompany ? "Search companies or roles" : "Search people"} value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
@@ -46,9 +46,10 @@ export default function CampaignLeadsTable({ campaignId, platform, refreshKey = 
         <div className="flex justify-center py-10"><span className="loading loading-spinner loading-md text-primary" /></div>
       ) : leads.length === 0 ? (
         <div className="flex flex-col items-center px-6 py-10 text-center">
-          <IconChip icon={Users} size="lg" />
-          <p className="mt-3 font-bold tracking-tight">No {isCompany ? "companies" : "people"} yet</p>
-          <p className="mt-1 text-sm text-base-content/70">{isCompany ? "Search above and add the companies that are hiring." : "Import a CSV or paste profile links above."}</p>
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-base-200 text-base-content/40 [[data-theme=reachly-dark]_&]:bg-base-300">
+            <Users className="h-5 w-5" />
+          </span>
+          <p className="mt-3 text-sm font-semibold">No {isCompany ? "companies" : "people"} yet</p>
         </div>
       ) : (
         <div className="max-h-[30rem] overflow-auto">

@@ -163,7 +163,7 @@ export default function SalesCampaignsList() {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
 
-  // Each campaign's numbers, cached (docs/ai-hiring/21 §9); read again when the campaign list changes
+  // Each campaign's numbers, cached (docs/ai-hiring/21 §11); read again when the campaign list changes
   const [overviewData, , reloadOverview, overviewQuery] = useSalesData(salesKeys.campaignsOverview, "/api/sales/campaigns/overview");
   const overviewFailed = overviewQuery.isError;
   const overview = useMemo(() => (overviewData ? overviewData.overview || {} : overviewFailed ? {} : null), [overviewData, overviewFailed]);

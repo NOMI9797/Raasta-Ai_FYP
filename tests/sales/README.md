@@ -56,8 +56,9 @@ so the parts don't affect each other; the database connection is closed once, at
 | `7-meetings.test.js` | `npm run test:sales:meetings` | 9 | Free times, calendar invites, meeting settings |
 | `8-results.test.js` | `npm run test:sales:results` | 8 | The funnel and the numbers |
 | `knowledge-base.test.js` | `npm run test:sales:knowledge` | 31 | Chunking, local embeddings and pgvector hybrid search, grounded answers |
-| `sales-agent.test.js` | `npm run test:sales:agent` | 23 | Planner and approval policy, lead scoring, whole agent runs |
-| `campaign-workspace.test.js` | `npm run test:sales:workspace` | 24 | The campaign workspace: funnel, next step, campaign status, tab badges and links, the activity timeline (you, the agent, the leads) |
+| `linkedin-invite-modal.test.js` | `npx tsx --test tests/sales/linkedin-invite-modal.test.js` | 3 | The LinkedIn "Add a note to your invitation?" box, copied locally (nothing sent): found in the 2026 layout and the invite clicked once |
+| `sales-agent.test.js` | `npm run test:sales:agent` | 24 | Planner and approval policy, lead scoring, whole agent runs |
+| `campaign-workspace.test.js` | `npm run test:sales:workspace` | 27 | The campaign workspace: funnel, next step, campaign status, tab badges and links, the activity timeline (you, the agent, the leads) |
 | `client-cache.test.js` | `npm run test:sales:cache` | 9 | The sales screens' browser cache: shared keys, which saves mark it out of date, that marking reloads nothing, revisits within 30 s ask nothing |
 | `live-services.test.js` | `npm run test:sales:live` | 6 | Real services: Gmail SMTP/IMAP, Groq, Indeed, Serper, Rozee.pk search, embeddings (opt-in) |
 
@@ -372,7 +373,7 @@ Integration (database + real embedding model + pgvector) · Knowledge base retri
 - editing an entry re-indexes it; deleting removes its passages
 - the answer comes only from the passages found, with the ones it used
 
-### `sales-agent.test.js`: Sales agent (23)
+### `sales-agent.test.js`: Sales agent (24)
 
 `npm run test:sales:agent`. Planner and approval policy, lead scoring, whole agent runs.
 
@@ -407,8 +408,17 @@ Integration (database) · The agent works a campaign end to end: research → sc
 - Auto: sends on its own, but still asks when there is no email address
 - Auto respects the daily email limit: the rest wait for tomorrow
 - A company already emailed from another campaign is never emailed again without asking
+- No lead fits: the agent stops itself, says why, and tells you once
 
-### `campaign-workspace.test.js`: Campaign workspace (24)
+### `linkedin-invite-modal.test.js`: LinkedIn invite box (3)
+
+Unit (local browser) · Why "Failed to send invite via modal" happened to Aleena Khan (10 Dec 2026): the box's container matched twice, and that read as "no box"
+
+- two nested dialog containers (the 2026 layout): the box is found and the invite sent once
+- a <dialog> element with no role: found by its buttons
+- no box at all: reports failure and clicks nothing
+
+### `campaign-workspace.test.js`: Campaign workspace (27)
 
 `npm run test:sales:workspace`. Everything about one campaign on one page: the funnel in the header,
 the "Next" line, the numbered tabs and the activity timeline that shows who did what.
@@ -427,6 +437,9 @@ Unit · The counts in the workspace header and on the tabs
 Unit · The single "Next" line under the funnel
 
 - the agent's requests come first, then replies that need an answer
+- an agent with leads but nothing it may send says so, and points to Find leads
+- not stuck: no leads, someone contacted, a lead still being prepared, or a request waiting
+- after the agent stopped itself (no lead fits), the Next line says so until it is started again
 - with no leads, the next step is finding them
 - a paused agent is pointed out; a working agent sends you to the timeline
 - by hand, the steps follow the pipeline order: research, write, approve, send
@@ -469,7 +482,7 @@ Integration (database) · The header and timeline APIs' data, from a throw-away 
 
 ### `client-cache.test.js`: the sales screens' browser cache (9)
 
-`components/sales/salesQueries.js`, docs/ai-hiring/21 §9. Unit tests on a real TanStack Query cache, no server.
+`components/sales/salesQueries.js`, docs/ai-hiring/21 §11. Unit tests on a real TanStack Query cache, no server.
 
 | # | Test | Expected |
 |---|---|---|

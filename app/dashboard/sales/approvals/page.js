@@ -15,7 +15,7 @@ const MODE_LABEL = { assisted: "Semi-auto", autopilot: "Auto" };
 
 /** Which campaigns have an agent working, each linking to its campaign. */
 function WorkingAgents() {
-  // The agent runs, cached (docs/ai-hiring/21 §9) and read again every 15 s
+  // The agent runs, cached (docs/ai-hiring/21 §11) and read again every 15 s
   const [data] = useSalesData(salesKeys.agentRuns, "/api/sales/agent", { refetchInterval: 15000 });
   const runs = useMemo(() => (data?.runs || []).filter((r) => ACTIVE.includes(r.status)), [data]);
 

@@ -125,7 +125,7 @@ export default function CompanyOutreachBoard({ campaignId, platform }) {
   const [selected, setSelected] = useState(new Set());
   const [sending, setSending] = useState(false);
 
-  // The outreach list, cached per campaign and platform (docs/ai-hiring/21 §9)
+  // The outreach list, cached per campaign and platform (docs/ai-hiring/21 §11)
   const [data, , reload, outreachQuery] = useSalesData(salesKeys.outreach(campaignId, platform), `/api/sales/outreach?campaign=${campaignId}&platform=${platform}`, {
     enabled: Boolean(campaignId && platform),
   });

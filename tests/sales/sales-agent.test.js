@@ -392,6 +392,27 @@ describe("Agent runs end to end (database)", () => {
     assert.ok(ask.escalations.includes("contacted_elsewhere"));
   });
 
+  test("No lead fits: the agent stops itself, says why, and tells you once", async (t) => {
+    if (!ready) return t.skip("database not reachable");
+    // The manual run on "Test – LinkedIn Outreach" (10 Dec 2026): one lead, fit 20, minimum 50
+    const campaign = await createCampaign(user.id, { name: "Nothing fits test" });
+    await createCompanyLead(user.id, campaign.id, { company: "Low Fit Traders" });
+    const run = await createRun(user.id, campaign.id, { mode: "assisted" });
+    const notify = fakeNotify();
+    const last = await tickUntilIdle(advanceSalesRun, run.id, agentDeps(fakeEmail(), notify));
+
+    assert.equal(last.stopReason, "nothing_to_send");
+    const [after] = await db.select().from(agentRuns).where(eq(agentRuns.id, run.id));
+    assert.equal(after.status, "completed");
+    assert.equal(after.results.stopReason, "nothing_to_send");
+    assert.equal(after.errorMessage, "Nothing to send: 1 lead scored below your minimum fit of 50, so no message was written.");
+    assert.deepEqual(notify.all.map((n) => n.title), ["Sales agent stopped: nothing to send"], "one notification, not \"every lead contacted\"");
+    assert.match(notify.all[0].body, /Nothing fits test: 1 lead scored below your minimum fit of 50/);
+    // A stopped run is left alone by later ticks
+    assert.ok((await advanceSalesRun(run.id, agentDeps(fakeEmail(), notify))).skipped);
+    assert.equal(notify.all.length, 1);
+  });
+
   test("LinkedIn people: read with the connected account, then scored and written to; without an account they wait", async (t) => {
     if (!ready) return t.skip("database not reachable");
     const campaign = await createCampaign(user.id, { name: "LinkedIn people test", sources: ["linkedin"] });

@@ -6,7 +6,7 @@
 import "../../libs/load-env"; // first: the database client reads DATABASE_URL when it loads
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { campaignFunnel, campaignNextStep, funnelStages, tabBadges } from "../../libs/sales/campaign-summary";
+import { agentStuck, campaignFunnel, campaignNextStep, funnelStages, stuckReason, tabBadges } from "../../libs/sales/campaign-summary";
 import { campaignStatus, isLeadFinished } from "../../libs/sales/campaign-status";
 import { activityTotals, buildCampaignActivity } from "../../libs/sales/campaign-activity";
 import { CAMPAIGN_STEPS, CAMPAIGN_TABS, campaignHref, stageHref } from "../../libs/sales/stages";
@@ -93,6 +93,36 @@ describe("Next step", () => {
     assert.equal(next({ leads: 5, needsYou: 2 }, { pendingApprovals: 1 }).tab, "overview");
     const reply = next({ leads: 5, needsYou: 2 });
     assert.deepEqual([reply.tab, reply.title], ["conversations", "2 replies need an answer"]);
+  });
+
+  test("an agent with leads but nothing it may send says so, and points to Find leads", () => {
+    // The campaign from the end-to-end test: one lead, fit 20, minimum 50
+    const stuck = agentStuck({ counts: { skipped: 1 } }, 50);
+    assert.deepEqual(stuck, { total: 1, skipped: 1, needsContact: 0, blocked: 0, minFit: 50 });
+    assert.equal(stuckReason(stuck), "1 lead scored below your minimum fit of 50");
+    const n = next({ leads: 1 }, { agent: { status: "waiting", mode: "semi", stuck } });
+    assert.deepEqual([n.tab, n.tone, n.title], ["find", "alert", "The agent has nothing to send: add leads that fit"]);
+    assert.equal(n.detail, "1 lead scored below your minimum fit of 50. It continues by itself when new leads come in.");
+    assert.equal(stuckReason(agentStuck({ counts: { skipped: 2, needs_contact: 1 } }, 60)), "2 leads scored below your minimum fit of 60, 1 company has no contact");
+  });
+
+  test("after the agent stopped itself (no lead fits), the Next line says so until it is started again", () => {
+    const stopped = next({ leads: 1 }, { lastStop: "nothing_to_send" });
+    assert.deepEqual([stopped.tab, stopped.tone, stopped.title], ["find", "alert", "The agent stopped: no lead fits this campaign"]);
+    const added = next({ leads: 3, unresearched: 2 }, { lastStop: "nothing_to_send" });
+    assert.deepEqual([added.tab, added.title], ["overview", "The agent stopped: new leads added, start it again"]);
+    // Approvals and replies still come first; another stop reason changes nothing
+    assert.equal(next({ leads: 1, needsYou: 1 }, { lastStop: "nothing_to_send" }).tab, "conversations");
+    assert.notEqual(next({ leads: 1 }, { lastStop: null }).tone, "alert");
+  });
+
+  test("not stuck: no leads, someone contacted, a lead still being prepared, or a request waiting", () => {
+    assert.equal(agentStuck({ counts: {} }), null);
+    assert.equal(agentStuck({ counts: { skipped: 1, done: 1 } }), null);
+    assert.equal(agentStuck({ counts: { skipped: 1, score: 1 } }), null);
+    assert.equal(agentStuck({ counts: { skipped: 1 }, pendingApprovals: 1 }), null);
+    assert.equal(agentStuck({ counts: { skipped: 1 }, conversations: { open: 1 } }), null);
+    assert.equal(agentStuck(null), null);
   });
 
   test("with no leads, the next step is finding them", () => {

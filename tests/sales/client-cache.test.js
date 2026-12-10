@@ -1,4 +1,4 @@
-// The sales screens' browser cache (components/sales/salesQueries.js, docs/ai-hiring/21 §9):
+// The sales screens' browser cache (components/sales/salesQueries.js, docs/ai-hiring/21 §11):
 // the keys screens share, which saves mark the cache out of date, and that marking reloads nothing.
 import { test } from "node:test";
 import assert from "node:assert/strict";

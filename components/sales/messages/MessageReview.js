@@ -281,7 +281,7 @@ export default function MessageReview({ campaignId, platform }) {
   const [busyIds, setBusyIds] = useState(new Set());
   const [batch, setBatch] = useState(null);
 
-  // The step's messages, cached per campaign and platform (docs/ai-hiring/21 §9)
+  // The step's messages, cached per campaign and platform (docs/ai-hiring/21 §11)
   const [data, setData, , messagesQuery] = useSalesData(salesKeys.messages(campaignId, platform), `/api/sales/messages?campaignId=${campaignId}&platform=${platform}`, {
     enabled: Boolean(campaignId && platform),
   });
