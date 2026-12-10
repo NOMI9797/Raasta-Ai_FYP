@@ -3,7 +3,7 @@
 // (head pose, gaze, facial muscle scores). No frame or image is ever sent by this module.
 // If the model can't load (blocked, offline, unsupported GPU), the interview carries on and the
 // recruiter's report says tracking was unavailable.
-import { sampleFromResult, toBatch } from "./behavior-features";
+import { describeTrackingError, sampleFromResult, toBatch } from "./behavior-features";
 
 const WASM_PATH = "/mediapipe/wasm";
 const MODEL_PATH = "/mediapipe/face_landmarker.task";
@@ -14,6 +14,9 @@ const MAX_BUFFER = 2400;       // 4 minutes at 10 Hz: if uploads stall, keep the
 
 /** Load the face model. Tries the GPU first, then the CPU. Resolves a landmarker, or throws. */
 export async function loadFaceLandmarker({ numFaces = 2 } = {}) {
+  // Say plainly when the server doesn't have the files, instead of a bare load error later
+  const head = await fetch(MODEL_PATH, { method: "HEAD", cache: "no-store" }).catch(() => null);
+  if (head?.status === 404) throw new Error("the camera-tracking files are missing on the server (run npm run sync:mediapipe there)");
   const { FaceLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
   const fileset = await FilesetResolver.forVisionTasks(WASM_PATH);
   const options = (delegate) => ({
@@ -101,7 +104,7 @@ export function createBehaviorTracker({ stream, queue, firstPart = 0, onState = 
         video = hiddenVideo(stream);
         await video.play();
       } catch (error) {
-        const reason = String(error?.message || error).slice(0, 160);
+        const reason = describeTrackingError(error);
         // Tell the server why there is no track, so the report can say so
         queue.add({ kind: "behavior", part: part++, final: false, blob: new Blob([JSON.stringify({ v: 1, unavailable: reason })], { type: "application/json" }) });
         onState("unavailable", { reason });

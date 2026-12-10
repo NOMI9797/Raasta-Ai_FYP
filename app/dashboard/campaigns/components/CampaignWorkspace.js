@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useMemo } from "react";
 import { useDialog } from "@/components/ui/DialogProvider";
-import { ArrowLeft, Settings, Maximize2, Minimize2, Zap, Target, MessageSquare, BarChart3, Loader2, Workflow } from "lucide-react";
+import { ArrowLeft, Settings, Maximize2, Minimize2, Zap, Target, MessageSquare, BarChart3, Loader2, Workflow, Info } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import LeadsColumn from "./LeadsColumn";
@@ -167,13 +167,13 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter, embe
   return (
     <div className={`flex flex-col h-full overflow-hidden ${isFullscreen ? "fixed inset-0 z-50 bg-base-100" : ""}`}>
       {/* Modern Campaign Header with Stats */}
-      <div className="bg-base-200/60 border-b border-base-300 px-4 py-2 flex-shrink-0">
+      <div className="flex-shrink-0 border-b border-base-300 bg-base-200/60 px-4 py-2.5 [[data-theme=reachly-dark]_&]:bg-base-300/30">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-6">
             {onBack && (
               <button
                 onClick={onBack}
-                className="btn btn-ghost btn-sm gap-2 hover:bg-primary/10"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 border-base-300 bg-base-100 text-base-content/80 hover:border-primary/30 hover:text-primary [[data-theme=reachly-dark]_&]:bg-base-200"
               >
                 <ArrowLeft className="h-4 w-4" />
                 Back
@@ -183,13 +183,13 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter, embe
             {/* Inside the campaign workspace the name and numbers are already in its header: show them only full screen */}
             {(!embedded || isFullscreen) && (
             <div className="flex items-center gap-4">
-              <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center">
-                <Target className="h-5 w-5 text-primary-content" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/[0.08] text-primary">
+                <Target className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-xl font-bold text-base-content">{campaign.name}</h2>
+                <h2 className="text-lg font-bold tracking-tight text-base-content">{campaign.name}</h2>
                 {campaign.description && (
-                  <p className="text-sm text-base-content/60 mt-1">{campaign.description}</p>
+                  <p className="mt-0.5 text-sm text-base-content/70">{campaign.description}</p>
                 )}
               </div>
             </div>
@@ -219,7 +219,7 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter, embe
             <div className="flex items-center gap-2">
               <button
                 onClick={toggleFullscreen}
-                className="btn btn-ghost btn-sm btn-circle hover:bg-primary/10"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-200 hover:text-base-content disabled:opacity-50"
                 title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
               >
                 {isFullscreen ? (
@@ -266,7 +266,7 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter, embe
             <div className="absolute top-4 right-4 z-10">
               <button
                 onClick={() => setActiveColumn('leads')}
-                className="btn btn-sm btn-circle btn-ghost bg-base-100/80 backdrop-blur-sm border border-base-300 shadow-lg hover:bg-primary/10"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-base-300 bg-base-100/90 text-base-content/70 shadow-sm backdrop-blur-sm transition-colors hover:border-primary/30 hover:text-primary [[data-theme=reachly-dark]_&]:bg-base-200/90"
                 title="Configure Leads"
               >
                 <Settings className="h-4 w-4" />
@@ -302,7 +302,7 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter, embe
             <div className="absolute top-4 right-4 z-10">
               <button
                 onClick={() => setActiveColumn('posts')}
-                className="btn btn-sm btn-circle btn-ghost bg-base-100/80 backdrop-blur-sm border border-base-300 shadow-lg hover:bg-primary/10"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-base-300 bg-base-100/90 text-base-content/70 shadow-sm backdrop-blur-sm transition-colors hover:border-primary/30 hover:text-primary [[data-theme=reachly-dark]_&]:bg-base-200/90"
                 title="Configure Posts"
               >
                 <BarChart3 className="h-4 w-4" />
@@ -341,7 +341,7 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter, embe
             <div className="absolute top-4 right-4 z-10">
               <button
                 onClick={() => setActiveColumn('ai')}
-                className="btn btn-sm btn-circle btn-ghost bg-base-100/80 backdrop-blur-sm border border-base-300 shadow-lg hover:bg-primary/10"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-base-300 bg-base-100/90 text-base-content/70 shadow-sm backdrop-blur-sm transition-colors hover:border-primary/30 hover:text-primary [[data-theme=reachly-dark]_&]:bg-base-200/90"
                 title="Configure AI"
               >
                 <Zap className="h-4 w-4" />
@@ -355,17 +355,17 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter, embe
       {activeColumn && (
         <div className="fixed inset-0 z-50 flex items-center justify-end">
           <div className="bg-black/50 w-full h-full" onClick={() => setActiveColumn(null)} />
-          <div className="bg-base-100 w-full sm:w-96 h-full shadow-2xl border-l border-base-300 animate-in slide-in-from-right">
+          <div className="h-full w-full border-l border-base-300 bg-base-100 shadow-2xl animate-in slide-in-from-right sm:w-96 [[data-theme=reachly-dark]_&]:bg-base-200">
             <div className="p-6 border-b border-base-300">
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold text-base-content">
+                <h3 className="text-lg font-bold tracking-tight text-base-content">
                   {activeColumn === 'leads' && 'Leads Configuration'}
                   {activeColumn === 'posts' && 'Posts Analysis'}
                   {activeColumn === 'ai' && 'AI Settings'}
                 </h3>
                 <button
                   onClick={() => setActiveColumn(null)}
-                  className="btn btn-ghost btn-sm btn-circle"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-200 hover:text-base-content disabled:opacity-50"
                 >
                   ×
                 </button>
@@ -380,7 +380,7 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter, embe
                       handleDesignWorkflow();
                       setActiveColumn(null); // Close the sidebar
                     }}
-                    className="btn btn-primary w-full gap-2"
+                    className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 border-primary bg-primary text-primary-content hover:bg-primary/90 w-full"
                   >
                     <Workflow className="h-4 w-4" />
                     Design Workflow
@@ -463,7 +463,7 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter, embe
                       <button
                         onClick={() => setShowBulkMessageDialog(true)}
                         disabled={isProcessing || loadingLeadsReady}
-                        className="btn btn-primary w-full gap-2"
+                        className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 border-primary bg-primary text-primary-content hover:bg-primary/90 w-full"
                       >
                         <MessageSquare className="h-4 w-4" />
                         {isProcessing ? "Processing..." : 
@@ -510,7 +510,7 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter, embe
                                   consumerName: 'manual-process',
                                   campaignId: campaign.id
                                 })}
-                                className="btn btn-xs btn-primary gap-1"
+                                className="inline-flex h-8 items-center justify-center gap-2 rounded-lg border px-3 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 border-primary bg-primary text-primary-content hover:bg-primary/90"
                                 disabled={isProcessingMessages}
                               >
                                 <Zap className="h-3 w-3" />
@@ -549,7 +549,7 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter, embe
                       <span className="label-text">AI Model</span>
                     </label>
                     <select 
-                      className="select select-bordered"
+                      className="select select-sm h-9 min-h-9 rounded-lg border-base-300 bg-base-100 text-sm font-semibold text-base-content/80 focus:border-primary/50 focus:outline-none [[data-theme=reachly-dark]_&]:bg-base-200 w-full"
                       value={aiSettings.model}
                       onChange={(e) => setAiSettings(prev => ({
                         ...prev,
@@ -570,7 +570,7 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter, embe
                       <span className="label-text-alt">{aiSettings.customPrompt.length}/500</span>
                     </label>
                     <textarea 
-                      className="textarea textarea-bordered h-24" 
+                      className="w-full rounded-lg border border-base-300 bg-base-100 p-3 text-sm outline-none transition-colors focus:border-primary/50 [[data-theme=reachly-dark]_&]:bg-base-200 h-24" 
                       placeholder="Add custom instructions for message generation..."
                       value={aiSettings.customPrompt}
                       onChange={(e) => setAiSettings(prev => ({
@@ -581,7 +581,8 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter, embe
                   </div>
                   
                   {/* Model Info */}
-                  <div className="alert alert-info">
+                  <div className="flex items-start gap-2.5 rounded-xl border border-base-300 bg-base-100 px-4 py-3 [[data-theme=reachly-dark]_&]:bg-base-200">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                     <div className="text-sm">
                       <div className="font-medium">Current: {aiSettings.model}</div>
                       <div className="text-xs opacity-70">
@@ -602,8 +603,8 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter, embe
       {/* Bulk Message Generation Confirmation Dialog */}
       {showBulkMessageDialog && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-base-100 rounded-lg p-6 max-w-md mx-4">
-            <h3 className="font-bold text-lg mb-4">Generate Messages for All Completed Leads</h3>
+          <div className="mx-4 max-w-md rounded-2xl border border-base-300 bg-base-100 p-6 shadow-xl [[data-theme=reachly-dark]_&]:bg-base-200">
+            <h3 className="mb-4 text-lg font-bold tracking-tight">Generate Messages for All Completed Leads</h3>
             <p className="text-base-content/80 mb-4">
               This will generate personalized messages for {leadsReadyCount || completedLeadsCount} completed lead{(leadsReadyCount || completedLeadsCount) > 1 ? 's' : ''} that don&apos;t have messages yet.
             </p>
@@ -614,14 +615,14 @@ export default function CampaignWorkspace({ campaign, onBack, sourceFilter, embe
               <button
                 onClick={() => setShowBulkMessageDialog(false)}
                 disabled={isProcessing}
-                className="btn btn-ghost btn-sm"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 border-base-300 bg-base-100 text-base-content/80 hover:border-primary/30 hover:text-primary [[data-theme=reachly-dark]_&]:bg-base-200"
               >
                 Cancel
               </button>
               <button
                 onClick={handleBulkGenerateMessages}
                 disabled={isProcessing}
-                className="btn btn-primary btn-sm gap-1"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 border-primary bg-primary text-primary-content hover:bg-primary/90"
               >
                 {isProcessing ? (
                   <>

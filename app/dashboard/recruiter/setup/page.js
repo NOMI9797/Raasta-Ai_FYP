@@ -5,9 +5,10 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { Activity, CheckCircle2, Info, Loader2, Play, RefreshCw, ShieldAlert, XCircle } from "lucide-react";
+import { CheckCircle2, Cpu, Database, Info, ListChecks, Loader2, Play, RefreshCw, Server, Settings2, ShieldAlert, XCircle } from "lucide-react";
 import DashboardShell from "@/components/layout/DashboardShell";
-import PageHeader from "@/components/ui/PageHeader";
+import { CONTROL, CONTROL_OFF, CONTROL_ON, MetricTile } from "@/components/ui/dashboard";
+import { Panel } from "@/app/dashboard/analytics/components/parts";
 import SetupSwitch from "@/components/system/SetupSwitch";
 import { useDialog } from "@/components/ui/DialogProvider";
 import { START_ORDER, sentenceName } from "@/libs/system/features";
@@ -16,11 +17,28 @@ import { useServiceGuard } from "@/components/system/useServiceGuard";
 import ProgramCard from "./components/ProgramCard";
 import Checklist from "./components/Checklist";
 
+// The overall state as a tinted banner (success, warning, error), in the dashboard style
 const OVERALL = {
-  ready: { className: "alert-success", icon: CheckCircle2 },
-  degraded: { className: "alert-warning", icon: Info },
-  blocked: { className: "alert-error", icon: ShieldAlert },
+  ready: { box: "border-success/30 bg-success/[0.06]", chip: "bg-success/10 text-success", icon: CheckCircle2 },
+  degraded: { box: "border-warning/30 bg-warning/[0.06]", chip: "bg-warning/10 text-warning", icon: Info },
+  blocked: { box: "border-error/30 bg-error/[0.06]", chip: "bg-error/10 text-error", icon: ShieldAlert },
 };
+
+// One service or setting: the name and its state on one line; what to do only when it is not ok
+function StatusRow({ ok, optional = false, label, okText, badText, hint, why }) {
+  const tone = ok ? "bg-success/10 text-success" : optional ? "bg-warning/10 text-warning" : "bg-error/10 text-error";
+  return (
+    <li className="px-5 py-3" title={ok ? undefined : why}>
+      <div className="flex items-center gap-3">
+        {ok ? <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" /> : <XCircle className={`h-4 w-4 shrink-0 ${optional ? "text-warning" : "text-error"}`} aria-hidden="true" />}
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">{label}</span>
+        {optional && !ok && <span className="rounded-full bg-base-200 px-2 py-0.5 text-[11px] font-semibold text-base-content/60 [[data-theme=reachly-dark]_&]:bg-base-300">optional</span>}
+        <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>{ok ? okText : badText}</span>
+      </div>
+      {!ok && hint && <p className="mt-1 pl-7 text-xs leading-relaxed text-base-content/60">{hint}</p>}
+    </li>
+  );
+}
 
 // What stopping one of them costs, in words (shown before it is stopped)
 function stopWarning(service) {
@@ -104,83 +122,78 @@ export default function SetupPage() {
   const overall = OVERALL[status.overall] || OVERALL.degraded;
   const OverallIcon = overall.icon;
   const startable = status.services.filter((s) => s.canStart && !s.optional); // "start everything" leaves out the optional posting engine
+  const running = status.services.filter((s) => s.state === "running").length;
+  const reachable = status.infra.filter((i) => i.up).length;
+  const settingsSet = status.config.filter((c) => c.ok).length;
+  const requiredMissing = status.config.filter((c) => !c.ok && !c.optional).length;
+  const stepsDone = (guidance?.steps || []).filter((st) => st.done).length;
+  const requiredLeft = (guidance?.steps || []).filter((st) => !st.done && !st.optional).length;
 
   return (
     <DashboardShell title="Setup guide" activeSection="recruiter-setup">
-      <div className="p-4 md:p-6 space-y-6 max-w-5xl">
-        <SetupSwitch current="hiring" />
-        <PageHeader
-          icon={Activity}
-          title="Setup guide"
-          description="Hiring runs on four programs. Start them here, see what each one does, and follow the steps below to get from a job to a hire. The posting engine is a fifth, optional one: it opens the browser window that fills in an Indeed post."
-          actions={
-            <button type="button" className="btn btn-ghost btn-sm gap-1" onClick={() => refetch()} disabled={isFetching}>
-              <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} /> Check again
-            </button>
-          }
-        />
+      <div className="w-full space-y-5 p-4 md:p-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <SetupSwitch current="hiring" />
+          <button type="button" className={`${CONTROL} ${CONTROL_OFF} ml-auto disabled:opacity-60`} onClick={() => refetch()} disabled={isFetching}>
+            <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" /> Check again
+          </button>
+        </div>
 
-        <div role="status" className={`alert ${overall.className} items-start`}>
-          <OverallIcon className="h-5 w-5 mt-0.5 shrink-0" />
-          <div className="flex-1">
-            <p className="font-semibold">{status.overall === "ready" ? "Everything is running" : status.summary}</p>
-            {status.overall === "ready" && <p className="text-xs opacity-80">{status.summary}</p>}
+        <div role="status" className={`flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3 ${overall.box}`}>
+          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${overall.chip}`}>
+            <OverallIcon className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">{status.overall === "ready" ? "Everything is running" : status.summary}</p>
           </div>
           {status.controlEnabled && startable.length > 0 && (
-            <button type="button" className="btn btn-sm !normal-case gap-1" onClick={startAll} disabled={Boolean(busy)}>
+            <button type="button" className={`${CONTROL} ${CONTROL_ON} disabled:opacity-60`} onClick={startAll} disabled={Boolean(busy)}>
               {busy === "all" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Start what is stopped ({startable.length})
             </button>
           )}
         </div>
         {!status.controlEnabled && (
-          <p className="text-sm text-base-content/70 flex gap-2"><Info className="h-4 w-4 mt-0.5 shrink-0" /> Starting from the app is turned off on this server. Start each program from a terminal with the command shown on its card.</p>
+          <p className="flex gap-2 text-sm text-base-content/70"><Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" /> Starting from the app is turned off on this server. Start each program from a terminal with the command shown in its row.</p>
         )}
 
-        <section aria-labelledby="next-heading" className="space-y-2">
-          <h2 id="next-heading" className="text-base font-semibold">What to do next</h2>
-          <Checklist guidance={guidance} onSetupPage />
-        </section>
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <MetricTile icon={Cpu} label="Programs running" value={`${running} / ${status.services.length}`} sub={startable.length ? `${startable.length} to start` : "nothing to start"} />
+          <MetricTile icon={Database} label="Services reachable" value={`${reachable} / ${status.infra.length}`} sub={reachable === status.infra.length ? "all reachable" : `${status.infra.length - reachable} not reachable`} />
+          <MetricTile icon={Settings2} label="Settings" value={`${settingsSet} / ${status.config.length}`} sub={requiredMissing ? `${requiredMissing} required missing` : "required ones set"} />
+          <MetricTile icon={ListChecks} label="Steps done" value={guidance?.steps ? `${stepsDone} / ${guidance.steps.length}` : "—"} sub={guidance?.next ? `Next: ${guidance.next.title}` : requiredLeft === 0 && stepsDone < (guidance?.steps?.length || 0) ? "only optional steps left" : "all done"} />
+        </div>
 
-        <section aria-labelledby="programs-heading" className="space-y-2">
-          <h2 id="programs-heading" className="text-base font-semibold">The programs</h2>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {status.services.map((service) => (
-              <ProgramCard key={service.id} service={service} busy={busy} controlEnabled={status.controlEnabled} onAction={act} />
-            ))}
+        {/* Two columns that stack on their own, so neither leaves a gap: what to run and set on the left, where you are on the right */}
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-3">
+          <div className="space-y-5 xl:col-span-2">
+            <Panel id="programs" title="Programs" icon={Cpu} bodyClassName="">
+              <ul className="divide-y divide-base-300">
+                {status.services.map((service) => (
+                  <ProgramCard key={service.id} service={service} busy={busy} controlEnabled={status.controlEnabled} onAction={act} />
+                ))}
+              </ul>
+            </Panel>
+            <Panel title="Settings" icon={Settings2} bodyClassName="">
+              <ul className="divide-y divide-base-300">
+                {status.config.map((item) => (
+                  <StatusRow key={item.id} ok={item.ok} optional={item.optional} label={item.label} okText="Set" badText={item.optional ? "Not set" : "Missing"} hint={item.hint} why={item.impact} />
+                ))}
+              </ul>
+            </Panel>
           </div>
-          <p className="text-xs text-base-content/50">Programs started here keep running when you close this page. Their output is saved in the .runtime folder of the project.</p>
-        </section>
-
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <h2 className="text-base font-semibold">What they stand on</h2>
-            <ul className="rounded-xl border border-base-300 bg-base-100 divide-y divide-base-300">
-              {status.infra.map((item) => (
-                <li key={item.id} className="px-4 py-3 text-sm flex gap-3">
-                  {item.up ? <CheckCircle2 className="h-5 w-5 text-success shrink-0" aria-label="Reachable" /> : <XCircle className="h-5 w-5 text-error shrink-0" aria-label="Not reachable" />}
-                  <div>
-                    <p className="font-medium">{item.label}</p>
-                    <p className="text-xs text-base-content/60">{item.up ? "Reachable." : item.hint}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
+          <div className="space-y-5">
+            <Panel title="What to do next" icon={ListChecks} bodyClassName="">
+              <Checklist guidance={guidance} onSetupPage />
+            </Panel>
+            <Panel title="Services" icon={Server} bodyClassName="">
+              <ul className="divide-y divide-base-300">
+                {status.infra.map((item) => (
+                  <StatusRow key={item.id} ok={item.up} label={item.label} okText="Reachable" badText="Not reachable" hint={item.hint} />
+                ))}
+              </ul>
+            </Panel>
           </div>
-          <div className="space-y-2">
-            <h2 className="text-base font-semibold">Settings</h2>
-            <ul className="rounded-xl border border-base-300 bg-base-100 divide-y divide-base-300">
-              {status.config.map((item) => (
-                <li key={item.id} className="px-4 py-3 text-sm flex gap-3">
-                  {item.ok ? <CheckCircle2 className="h-5 w-5 text-success shrink-0" aria-label="Set" /> : <XCircle className={`h-5 w-5 shrink-0 ${item.optional ? "text-warning" : "text-error"}`} aria-label="Missing" />}
-                  <div>
-                    <p className="font-medium">{item.label}{item.optional && <span className="badge badge-ghost badge-xs ml-2">optional</span>}</p>
-                    <p className="text-xs text-base-content/60">{item.ok ? "Set." : `${item.impact} ${item.hint}`}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+        </div>
       </div>
     </DashboardShell>
   );

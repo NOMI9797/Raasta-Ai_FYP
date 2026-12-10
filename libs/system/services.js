@@ -207,13 +207,13 @@ export function checkConfig(env = process.env) {
     },
     {
       id: "mail",
-      label: "Email sending (Mailgun)",
-      ok: has("MAILGUN_API_KEY") && has("MAILGUN_DOMAIN"),
+      label: "Email sending (Mailgun or Gmail/SMTP)",
+      ok: (has("MAILGUN_API_KEY") && has("MAILGUN_DOMAIN")) || (has("SMTP_SERVER") && has("SENDER_EMAIL") && has("SENDER_PASSWORD")),
       optional: true,
       impact: has("MAILGUN_API_KEY") && !has("MAILGUN_DOMAIN")
-        ? "MAILGUN_API_KEY is set but the sending domain is not, so interview invitations fail to send."
-        : "Without it, interview invitations are saved to a local outbox folder instead of being emailed.",
-      hint: "Add MAILGUN_API_KEY and MAILGUN_DOMAIN (and MAILGUN_REGION=eu for an EU domain) to .env.local, restart the programs, then run npm run mail:check.",
+        ? "MAILGUN_API_KEY is set but the sending domain is not, so Mailgun can't send interview invitations."
+        : "Without it, interview invitations are not emailed: each one is saved as a file the recruiter downloads and sends.",
+      hint: "Quickest: a Gmail app password. Set SMTP_SERVER=smtp.gmail.com, SMTP_PORT=587, SENDER_EMAIL and SENDER_PASSWORD in .env.local (or MAILGUN_API_KEY and MAILGUN_DOMAIN), restart the programs, then run npm run mail:check -- you@example.com.",
     },
   ];
 }

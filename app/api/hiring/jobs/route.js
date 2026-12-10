@@ -14,15 +14,8 @@ const INTERVIEWED_STATUSES = [
 ];
 const FINAL_STATUSES = [CANDIDATE_STATUS.FINAL_SHORTLISTED, CANDIDATE_STATUS.HIRED];
 
-// Adds counts { applied, shortlisted, interviewed, final } to each job
-async function withCounts(jobRows) {
-  if (jobRows.length === 0) return jobRows;
-  const grouped = await db
-    .select({ jobId: candidates.jobId, status: candidates.status, n: sql`count(*)::int` })
-    .from(candidates)
-    .where(inArray(candidates.jobId, jobRows.map((j) => j.id)))
-    .groupBy(candidates.jobId, candidates.status);
-
+// Adds counts { applied, shortlisted, interviewed, final } to each job, from candidate counts per job and status
+function withCounts(jobRows, grouped) {
   const counts = new Map(jobRows.map((j) => [j.id, { applied: 0, shortlisted: 0, interviewed: 0, final: 0 }]));
   for (const { jobId, status, n } of grouped) {
     const c = counts.get(jobId);
@@ -35,13 +28,7 @@ async function withCounts(jobRows) {
 }
 
 // Adds published { linkedin, rozee, indeed } = { url, at } | null: where each job's post has gone live
-async function withPublishing(jobRows) {
-  if (jobRows.length === 0) return jobRows;
-  const rows = await db
-    .select({ jobId: jobPublications.jobId, platform: jobPublications.platform, url: jobPublications.postUrl, at: jobPublications.completedAt })
-    .from(jobPublications)
-    .where(and(inArray(jobPublications.jobId, jobRows.map((j) => j.id)), eq(jobPublications.status, "published")))
-    .orderBy(desc(jobPublications.completedAt));
+function withPublishing(jobRows, rows) {
   const latest = new Map();
   for (const row of rows) {
     const mine = latest.get(row.jobId) || {};
@@ -67,17 +54,25 @@ export const GET = withAuth(async (request, { user }) => {
   try {
     const isAdmin = user.role === "admin";
 
-    const allJobs = isAdmin
-      ? await db.select().from(jobs).orderBy(desc(jobs.createdAt))
-      : await db
-          .select()
-          .from(jobs)
-          .where(eq(jobs.userId, user.id))
-          .orderBy(desc(jobs.createdAt));
+    const owned = isAdmin ? undefined : eq(jobs.userId, user.id);
+    const ownedIds = db.select({ id: jobs.id }).from(jobs).where(owned);
 
-    // The counts and the publications are independent reads: run them together (each is a round trip to the database)
-    const [counted, published] = await Promise.all([withCounts(allJobs), withPublishing(allJobs)]);
-    const publishedById = new Map(published.map((j) => [j.id, j.published]));
+    // The jobs, their candidate counts and their publications in one round trip to the database:
+    // the last two select the user's jobs by subquery (docs/ai-hiring/21 §11)
+    const [allJobs, grouped, publications] = await Promise.all([
+      db.select().from(jobs).where(owned).orderBy(desc(jobs.createdAt)),
+      db.select({ jobId: candidates.jobId, status: candidates.status, n: sql`count(*)::int` })
+        .from(candidates)
+        .where(inArray(candidates.jobId, ownedIds))
+        .groupBy(candidates.jobId, candidates.status),
+      db.select({ jobId: jobPublications.jobId, platform: jobPublications.platform, url: jobPublications.postUrl, at: jobPublications.completedAt })
+        .from(jobPublications)
+        .where(and(inArray(jobPublications.jobId, ownedIds), eq(jobPublications.status, "published")))
+        .orderBy(desc(jobPublications.completedAt)),
+    ]);
+
+    const counted = withCounts(allJobs, grouped);
+    const publishedById = new Map(withPublishing(allJobs, publications).map((j) => [j.id, j.published]));
     return NextResponse.json({ success: true, jobs: counted.map((j) => ({ ...j, published: publishedById.get(j.id) })) });
   } catch (error) {
     console.error("List jobs error:", error);

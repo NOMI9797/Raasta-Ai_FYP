@@ -59,7 +59,9 @@ async function recruiterOverview(user, database, now) {
   const weekAgo = new Date(now.getTime() - 7 * DAY_MS);
   const candidatesOfMine = () => database.select({ n: sql`count(*)::int` }).from(candidates).innerJoin(jobs, eq(jobs.id, candidates.jobId));
 
-  const [jobRows, candidateRows, [{ n: newThisWeek }], [{ n: pendingApprovals }], recent] = await Promise.all([
+  // Everything in one round trip to the database: the recent jobs' per-job numbers select those jobs by subquery
+  const recentIds = database.select({ id: jobs.id }).from(jobs).where(own).orderBy(desc(jobs.createdAt)).limit(RECENT_JOBS);
+  const [jobRows, candidateRows, [{ n: newThisWeek }], [{ n: pendingApprovals }], recent, grouped] = await Promise.all([
     database.select({ status: jobs.status, n: sql`count(*)::int` }).from(jobs).where(own).groupBy(jobs.status),
     database
       .select({ status: candidates.status, n: sql`count(*)::int` })
@@ -78,18 +80,17 @@ async function recruiterOverview(user, database, now) {
       .where(own)
       .orderBy(desc(jobs.createdAt))
       .limit(RECENT_JOBS),
-  ]);
-
-  // Per-job numbers for the recent jobs only
-  const perJob = new Map(recent.map((j) => [j.id, {}]));
-  if (recent.length) {
-    const grouped = await database
+    // Per-job numbers for the recent jobs only
+    database
       .select({ jobId: candidates.jobId, status: candidates.status, n: sql`count(*)::int` })
       .from(candidates)
-      .where(inArray(candidates.jobId, recent.map((j) => j.id)))
-      .groupBy(candidates.jobId, candidates.status);
-    for (const { jobId, status, n } of grouped) perJob.get(jobId)[status] = n;
-  }
+      .where(inArray(candidates.jobId, recentIds))
+      .groupBy(candidates.jobId, candidates.status),
+  ]);
+
+  const perJob = new Map(recent.map((j) => [j.id, {}]));
+  // A job created between the two reads can be in one and not the other
+  for (const { jobId, status, n } of grouped) if (perJob.has(jobId)) perJob.get(jobId)[status] = n;
 
   const jobsByStatus = toMap(jobRows);
   const people = summariseCandidates(toMap(candidateRows));

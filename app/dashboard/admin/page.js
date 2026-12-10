@@ -5,10 +5,17 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import DashboardShell from "@/components/layout/DashboardShell";
-import { Briefcase, Megaphone, Shield } from "lucide-react";
-import StatTile from "@/components/ui/StatTile";
-import PageHeader from "@/components/ui/PageHeader";
+import { Briefcase, Megaphone, Search, Shield, Users } from "lucide-react";
+import { MetricTile, SELECT, TABLE_HEAD_ROW, TABLE_ROW } from "@/components/ui/dashboard";
+import { Panel } from "@/app/dashboard/analytics/components/parts";
 import HiringQueueCard from "./components/HiringQueueCard";
+
+const PILL = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold";
+const ROLE_TONE = {
+  admin: "bg-warning/10 text-warning",
+  sales_operator: "bg-info/10 text-info",
+  recruiter: "bg-primary/10 text-primary",
+};
 
 export default function AdminPage() {
   const { data: session, status } = useSession();
@@ -17,6 +24,7 @@ export default function AdminPage() {
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [error, setError] = useState("");
   const [updatingId, setUpdatingId] = useState(null);
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     if (status === "loading") return;
@@ -61,6 +69,13 @@ export default function AdminPage() {
     }
     return counts;
   }, [users]);
+
+  // Search by name or email (on screen only)
+  const shownUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter((u) => `${u.name || ""} ${u.email || ""}`.toLowerCase().includes(q));
+  }, [users, search]);
 
   const handleRoleChange = async (userId, newRole) => {
     if (!newRole) return;
@@ -108,106 +123,109 @@ export default function AdminPage() {
 
   return (
     <DashboardShell title="Admin" activeSection="admin">
-        <div className="p-4 md:p-6 max-w-7xl space-y-6">
-          <PageHeader
-            icon={Shield}
-            title="Admin"
-            description="Manage users and their roles. Change your own role to try another person's view."
-          />
+      <div className="w-full space-y-5 p-4 md:p-6">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <MetricTile icon={Users} label="Users" value={users.length} loading={loadingUsers} />
+          <MetricTile icon={Shield} label="Admins" value={roleCounts.admin} loading={loadingUsers} />
+          <MetricTile icon={Megaphone} label="Sales operators" value={roleCounts.sales_operator} loading={loadingUsers} />
+          <MetricTile icon={Briefcase} label="Recruiters" value={roleCounts.recruiter} loading={loadingUsers} />
+        </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <StatTile icon={Shield} label="Admins" value={roleCounts.admin} sub="Full system access" />
-            <StatTile icon={Megaphone} label="Sales operators" value={roleCounts.sales_operator} sub="Campaigns and outreach" />
-            <StatTile icon={Briefcase} label="Recruiters" value={roleCounts.recruiter} sub="Hiring pipelines" />
-          </div>
+        {error && (
+          <div role="alert" className="rounded-2xl border border-error/30 bg-error/[0.06] px-5 py-3 text-sm text-error">{error}</div>
+        )}
 
-          {error && (
-            <div className="alert alert-error shadow-sm">
-              <span>{error}</span>
+        <Panel
+          title="Users & roles"
+          icon={Users}
+          bodyClassName=""
+          action={
+            <label className="relative hidden sm:block">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-base-content/40" aria-hidden="true" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name or email"
+                aria-label="Search users"
+                className="h-8 w-60 rounded-lg border border-base-300 bg-base-100 pl-8 pr-3 text-xs outline-none transition-colors placeholder:text-base-content/40 focus:border-primary/50 [[data-theme=reachly-dark]_&]:bg-base-200"
+              />
+            </label>
+          }
+        >
+          {loadingUsers ? (
+            <div className="flex justify-center p-10">
+              <span className="loading loading-spinner loading-md text-primary" />
             </div>
-          )}
-
-          <section className="bg-base-100 rounded-xl shadow-sm border border-base-300">
-            <div className="px-4 py-3 border-b border-base-300 flex items-center justify-between">
-              <div>
-                <h2 className="font-semibold text-base-content">Users & roles</h2>
-                <p className="text-xs text-base-content/60">
-                  Update a user&apos;s role. Changes apply immediately to new requests.
-                </p>
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              {loadingUsers ? (
-                <div className="p-6 flex items-center justify-center">
-                  <span className="loading loading-spinner loading-md text-primary" />
-                </div>
-              ) : users.length === 0 ? (
-                <div className="p-6 text-sm text-base-content/60 text-center">
-                  No users found yet.
-                </div>
-              ) : (
-                <table className="table table-sm">
-                  <thead>
-                    <tr>
-                      <th className="w-[40%]">User</th>
-                      <th>Role</th>
-                      <th>Subscription</th>
-                      <th>Created</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {users.map((u) => {
-                      const isSelf = session?.user?.id === u.id;
-                      return (
-                        <tr key={u.id} className={isSelf ? "bg-base-100" : ""}>
-                          <td>
-                            <div className="flex flex-col">
-                              <span className="font-medium text-sm">
-                                {u.name || "—"}
-                                {isSelf && (
-                                  <span className="ml-2 badge badge-xs badge-outline">
-                                    You
-                                  </span>
-                                )}
-                              </span>
-                              <span className="text-xs text-base-content/60">
-                                {u.email}
-                              </span>
+          ) : users.length === 0 ? (
+            <p className="p-10 text-center text-sm text-base-content/60">No users found yet.</p>
+          ) : (
+            <div className="max-h-[32rem] overflow-auto">
+              <table className="table table-sm [&_td:first-child]:pl-5 [&_td:last-child]:pr-5 [&_th:first-child]:pl-5 [&_th:last-child]:pr-5">
+                <thead className="sticky top-0 z-10">
+                  <tr className={TABLE_HEAD_ROW}>
+                    <th className="w-[42%]">User</th>
+                    <th>Role</th>
+                    <th>Subscription</th>
+                    <th className="text-right">Joined</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shownUsers.length === 0 && (
+                    <tr><td colSpan={4} className="py-6 text-center text-sm text-base-content/60">No match.</td></tr>
+                  )}
+                  {shownUsers.map((u) => {
+                    const isSelf = session?.user?.id === u.id;
+                    const role = u.role || "sales_operator";
+                    return (
+                      <tr key={u.id} className={`${TABLE_ROW} ${isSelf ? "bg-primary/[0.03]" : ""}`}>
+                        <td>
+                          <div className="flex items-center gap-3">
+                            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${ROLE_TONE[role] || "bg-base-200"}`} aria-hidden="true">
+                              {(u.name || u.email || "?").charAt(0).toUpperCase()}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="flex items-center gap-2 truncate text-sm font-semibold">
+                                <span className="truncate">{u.name || "—"}</span>
+                                {isSelf && <span className={`${PILL} bg-primary/10 text-primary`}>You</span>}
+                              </p>
+                              <p className="truncate text-xs text-base-content/60">{u.email}</p>
                             </div>
-                          </td>
-                          <td>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="flex items-center gap-2">
                             <select
-                              className="select select-bordered select-xs"
-                              value={u.role || "sales_operator"}
+                              className={`${SELECT} h-8 min-h-8 w-40 text-xs`}
+                              value={role}
                               disabled={updatingId === u.id}
-                              onChange={(e) =>
-                                handleRoleChange(u.id, e.target.value)
-                              }
+                              onChange={(e) => handleRoleChange(u.id, e.target.value)}
+                              aria-label={`Role of ${u.name || u.email}`}
                             >
                               <option value="admin">Admin</option>
                               <option value="sales_operator">Sales operator</option>
                               <option value="recruiter">Recruiter</option>
                             </select>
-                          </td>
-                          <td className="text-xs text-base-content/60">
-                            {u.subscriptionStatus || "free"}
-                          </td>
-                          <td className="text-xs text-base-content/60">
-                            {u.createdAt
-                              ? new Date(u.createdAt).toLocaleDateString()
-                              : "—"}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              )}
+                            {updatingId === u.id && <span className="loading loading-spinner loading-xs text-primary" />}
+                          </div>
+                        </td>
+                        <td>
+                          <span className={`${PILL} capitalize bg-base-200 text-base-content/70 [[data-theme=reachly-dark]_&]:bg-base-300`}>{u.subscriptionStatus || "free"}</span>
+                        </td>
+                        <td className="whitespace-nowrap text-right text-xs tabular-nums text-base-content/60">
+                          {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "—"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          </section>
+          )}
+        </Panel>
 
-          <HiringQueueCard />
-        </div>
+        <HiringQueueCard />
+      </div>
     </DashboardShell>
   );
 }

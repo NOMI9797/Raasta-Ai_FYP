@@ -18,12 +18,7 @@ export async function findJobForUser(jobId, user, { database = db } = {}) {
 }
 
 /** Where the job's post is live: { linkedin, rozee, indeed } = { url, at } | null (as the jobs list gives it). */
-async function loadPublished(job, database) {
-  const rows = await database
-    .select({ platform: jobPublications.platform, url: jobPublications.postUrl, at: jobPublications.completedAt })
-    .from(jobPublications)
-    .where(and(eq(jobPublications.jobId, job.id), eq(jobPublications.status, "published")))
-    .orderBy(desc(jobPublications.completedAt));
+function publishedFrom(job, rows) {
   const mine = {};
   for (const r of rows) if (!mine[r.platform]) mine[r.platform] = { url: r.url, at: r.at };
   return {
@@ -33,20 +28,41 @@ async function loadPublished(job, database) {
   };
 }
 
-export async function loadJobSummary(job, { database = db } = {}) {
-  const [candidateRows, [questions], runs, pending, configs, published] = await Promise.all([
+// Everything the header reads, by job id only, so it can run alongside the job's own read
+function readSummaryRows(jobId, database) {
+  return Promise.all([
     database.select({ id: candidates.id, status: candidates.status, fitScore: candidates.fitScore, screenedAt: candidates.screenedAt, fitAnalysis: candidates.fitAnalysis })
-      .from(candidates).where(eq(candidates.jobId, job.id)),
-    database.select({ n: sql`count(*)::int` }).from(interviewQuestions).where(and(eq(interviewQuestions.jobId, job.id), eq(interviewQuestions.isActive, true))),
-    database.select().from(agentRuns).where(and(eq(agentRuns.jobId, job.id), eq(agentRuns.pipelineType, RECRUITER_PIPELINE))).orderBy(desc(agentRuns.createdAt)).limit(10),
-    database.select({ id: agentActions.id }).from(agentActions).where(and(eq(agentActions.jobId, job.id), eq(agentActions.status, ACTION_STATUS.PENDING))),
+      .from(candidates).where(eq(candidates.jobId, jobId)),
+    database.select({ n: sql`count(*)::int` }).from(interviewQuestions).where(and(eq(interviewQuestions.jobId, jobId), eq(interviewQuestions.isActive, true))),
+    database.select().from(agentRuns).where(and(eq(agentRuns.jobId, jobId), eq(agentRuns.pipelineType, RECRUITER_PIPELINE))).orderBy(desc(agentRuns.createdAt)).limit(10),
+    database.select({ id: agentActions.id }).from(agentActions).where(and(eq(agentActions.jobId, jobId), eq(agentActions.status, ACTION_STATUS.PENDING))),
     // The saved agent settings for this job (the newest), so Start can reuse them
-    database.select().from(agentConfigs).where(and(eq(agentConfigs.pipelineType, RECRUITER_PIPELINE), sql`${agentConfigs.config}->>'jobId' = ${job.id}`)).orderBy(desc(agentConfigs.updatedAt)).limit(1),
-    loadPublished(job, database),
+    database.select().from(agentConfigs).where(and(eq(agentConfigs.pipelineType, RECRUITER_PIPELINE), sql`${agentConfigs.config}->>'jobId' = ${jobId}`)).orderBy(desc(agentConfigs.updatedAt)).limit(1),
+    database.select({ platform: jobPublications.platform, url: jobPublications.postUrl, at: jobPublications.completedAt })
+      .from(jobPublications)
+      .where(and(eq(jobPublications.jobId, jobId), eq(jobPublications.status, "published")))
+      .orderBy(desc(jobPublications.completedAt)),
   ]);
+}
 
-  const jobWithPublishing = { ...job, published };
+/**
+ * The header for a job this user may open, or null when they may not. The job is read together with
+ * everything else: one round trip to the database instead of two (docs/ai-hiring/21 §11). Nothing read
+ * for a job the user may not open is returned.
+ */
+export async function loadJobSummaryForUser(jobId, user, { database = db } = {}) {
+  const [job, rows] = await Promise.all([findJobForUser(jobId, user, { database }), readSummaryRows(jobId, database)]);
+  return job ? buildSummary(job, rows, database) : null;
+}
+
+export async function loadJobSummary(job, { database = db } = {}) {
+  return buildSummary(job, await readSummaryRows(job.id, database), database);
+}
+
+async function buildSummary(job, [candidateRows, [questions], runs, pending, configs, publications], database) {
+  const jobWithPublishing = { ...job, published: publishedFrom(job, publications) };
   const activeRun = runs.find((r) => ACTIVE_RUN_STATUSES.includes(r.status)) || null;
+  // Only while the agent works on the job: its steps and what it is doing (a second round trip)
   const [steps, activity] = activeRun
     ? await Promise.all([
       database.select().from(agentSteps).where(eq(agentSteps.agentRunId, activeRun.id)).orderBy(agentSteps.stepIndex),

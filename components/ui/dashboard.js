@@ -39,8 +39,8 @@ export function IconChip({ icon: Icon, size = "md" }) {
 }
 
 // One number as its own white tile: a bold label, an icon chip, a big figure.
-// With `href` the whole tile links to the page behind it.
-export function MetricTile({ label, value, icon, href, loading }) {
+// With `href` the whole tile links to the page behind it; `sub` is an optional small line under the figure.
+export function MetricTile({ label, value, icon, href, loading, sub }) {
   const body = (
     <>
       <div className="flex items-start justify-between gap-3">
@@ -54,6 +54,7 @@ export function MetricTile({ label, value, icon, href, loading }) {
       ) : (
         <p className="mt-3 text-2xl font-semibold leading-none tabular-nums text-base-content/80">{value}</p>
       )}
+      {sub && !loading && <p className="mt-2 truncate text-xs text-base-content/60">{sub}</p>}
     </>
   );
   return href ? (

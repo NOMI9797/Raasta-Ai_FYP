@@ -32,6 +32,8 @@ These docs specify how to build Raasta-AI's **AI Hiring Pipeline**. They are wri
 | 20 | [20-setup-and-services.md](20-setup-and-services.md) | Setup guide: see, start and stop the four programs from the app, and the on-screen guidance |
 | 21 | [21-performance.md](21-performance.md) | Why `npm run dev` is slow, `npm run serve` (fast production mode), the dev warm-up |
 | 22 | [22-demo-test-cases.md](22-demo-test-cases.md) | The demo test script (`npm run demo:tests`): 100 cases across the pipeline, how each case is judged, and how the tests themselves were checked |
+| 23 | [23-interviewer-follow-ups.md](23-interviewer-follow-ups.md) | Review of how the interviewer picks follow-ups (what went wrong, with examples) and the follow-up policy that replaced it |
+| 24 | [24-pipeline-review-and-talent-rediscovery.md](24-pipeline-review-and-talent-rediscovery.md) | Review of the whole pipeline (8 bugs fixed, fewer database round trips) and Talent Rediscovery: past applicants from your other jobs who fit this one |
 
 ## One-time setup
 

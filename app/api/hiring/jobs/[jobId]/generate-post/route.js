@@ -32,8 +32,10 @@ export const POST = withAuth(async (request, { params, user }) => {
     if (!job) return NextResponse.json({ error: "Job not found" }, { status: 404 });
 
     // The apply link is built here, never taken from the browser, so a post can't be made to point elsewhere
-    const applyUrl = jobApplyUrl(job.id, new URL(request.url).origin);
-    const settled = await Promise.allSettled(platforms.map((platform) => generatePlatformPost({ job, platform, tone, applyUrl })));
+    // Each platform's link carries ?src=<platform>, so Analytics can tell where applicants came from
+    const origin = new URL(request.url).origin;
+    const settled = await Promise.allSettled(platforms.map((platform) =>
+      generatePlatformPost({ job, platform, tone, applyUrl: jobApplyUrl(job.id, origin, platform) })));
 
     const posts = {};
     const errors = {};

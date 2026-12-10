@@ -99,6 +99,20 @@ export function followUpAffordable({ remainingMs, questionsLeft }) {
 }
 
 /**
+ * May the current question have one more follow-up? `depth` follow-ups were already asked on it.
+ * The first one only needs the time (followUpAffordable). Each further one also needs enough slack
+ * that every question still to come could get a follow-up too, so one question can't drain the time
+ * that the next ones may need to probe a real gap.
+ */
+export function followUpAllowed({ remainingMs, questionsLeft, depth = 0, maxFollowUps = 2 }) {
+  if (depth >= maxFollowUps) return false;
+  const left = Math.max(0, questionsLeft);
+  const funded = Math.floor((remainingMs - CLOSE_RESERVE_MS - left * QUESTION_MIN_MS) / FOLLOW_UP_COST_MS);
+  if (funded < 1) return false;
+  return depth === 0 || funded >= left + 1;
+}
+
+/**
  * Minutes-left warnings for an interview of `minutes`: "5 minutes left" means nothing in a 5-minute
  * interview, so the first warning scales down with the length (a quarter of it, at most 5), and
  * the last is always 1 minute.

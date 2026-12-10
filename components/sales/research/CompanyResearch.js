@@ -1,16 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import {
   AlertTriangle, Briefcase, Building2, ExternalLink, Globe, Linkedin, Loader2, Mail, Merge, Phone, Search, UserRound,
 } from "lucide-react";
 import { companyNameOf, findDuplicateCompanies, jobsOf } from "@/libs/sales/companies";
+import { CONTROL, CONTROL_OFF, CONTROL_ON, IconChip, SURFACE } from "@/components/ui/dashboard";
+import { SALES_SETUP_STALE_MS, salesKeys, useSalesData } from "@/components/sales/salesQueries";
 
 const STATUS = {
-  done: { label: "Researched", cls: "badge-success" },
-  partial: { label: "Website only", cls: "badge-warning" },
-  not_found: { label: "Nothing found", cls: "badge-error" },
+  done: { label: "Researched", cls: "bg-success/10 text-success" },
+  partial: { label: "Website only", cls: "bg-warning/10 text-warning" },
+  not_found: { label: "Nothing found", cls: "bg-error/10 text-error" },
 };
 
 const ROLE_LABEL = { leadership: "Leadership", hiring: "Hiring", other: "Staff" };
@@ -22,62 +24,62 @@ function CompanyCard({ lead, busy, onResearch }) {
   const status = research ? STATUS[research.status] : null;
 
   return (
-    <article className="rounded-xl border border-base-300 bg-base-100 p-4 space-y-3">
+    <article className="space-y-3 p-4 rounded-2xl border border-base-300 bg-base-100 shadow-[0_1px_2px_rgba(16,24,40,0.04)] [[data-theme=reachly-dark]_&]:bg-base-200">
       <header className="flex flex-wrap items-start gap-3">
-        <div className="h-10 w-10 rounded-lg bg-base-200 flex items-center justify-center shrink-0">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/[0.08] text-primary">
           {known.logo ? (
             // Logos come from many hosts (Indeed's CDN and others), so next/image's host allow-list doesn't fit
             // eslint-disable-next-line @next/next/no-img-element
             <img src={known.logo} alt="" className="h-10 w-10 rounded-lg object-cover" />
           ) : (
-            <Building2 className="h-5 w-5 opacity-50" />
+            <Building2 className="h-5 w-5" aria-hidden="true" />
           )}
         </div>
         <div className="flex-1 min-w-[12rem]">
-          <h3 className="font-semibold">{companyNameOf(lead) || "Unknown company"}</h3>
+          <h3 className="text-[15px] font-bold tracking-tight">{companyNameOf(lead) || "Unknown company"}</h3>
           <p className="text-xs text-base-content/60">
             {[known.industry, known.employees && `${known.employees} staff`, research?.title && !known.industry ? research.title : null].filter(Boolean).join(" · ") || "No company details yet"}
           </p>
         </div>
-        {status && <span className={`badge badge-sm ${status.cls}`}>{status.label}</span>}
-        <button className="btn btn-sm btn-outline gap-1 !normal-case" disabled={busy} onClick={() => onResearch(lead)}>
+        {status && <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${status.cls}`}>{status.label}</span>}
+        <button className={`${CONTROL} ${CONTROL_OFF} disabled:opacity-50`} disabled={busy} onClick={() => onResearch(lead)}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
           {research ? "Research again" : "Research"}
         </button>
       </header>
 
       <div className="flex flex-wrap gap-1.5">
-        <span className="text-xs text-base-content/60 flex items-center gap-1 mr-1">
+        <span className="mr-1 flex items-center gap-1 text-xs font-medium text-base-content/70">
           <Briefcase className="h-3.5 w-3.5" /> Hiring for {jobs.length}:
         </span>
         {jobs.slice(0, 6).map((job) => (
-          <a key={job.url} href={job.url} target="_blank" rel="noopener noreferrer" className="badge badge-ghost badge-sm hover:badge-primary">
+          <a key={job.url} href={job.url} target="_blank" rel="noopener noreferrer" className="rounded-full border border-base-300 px-2 py-0.5 text-[11px] font-medium text-base-content/80 transition-colors hover:border-primary/40 hover:text-primary">
             {job.title || "Job post"}
           </a>
         ))}
-        {jobs.length > 6 && <span className="badge badge-ghost badge-sm">+{jobs.length - 6} more</span>}
+        {jobs.length > 6 && <span className="px-1 py-0.5 text-[11px] font-medium text-base-content/60">+{jobs.length - 6} more</span>}
       </div>
 
       {research && (
-        <div className="grid gap-3 md:grid-cols-2 text-sm">
+        <div className="grid gap-3 border-t border-base-300 pt-3 text-sm md:grid-cols-2">
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-wide text-base-content/50">Company</p>
+            <p className="text-xs font-bold text-base-content/70">Company</p>
             {research.website ? (
-              <a href={research.website} target="_blank" rel="noopener noreferrer" className="link link-primary flex items-center gap-1.5">
+              <a href={research.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 font-medium text-primary hover:underline">
                 <Globe className="h-3.5 w-3.5" /> {research.website.replace(/^https?:\/\//, "")}
-                <span className="text-xs text-base-content/40 no-underline">({research.websiteSource})</span>
+                <span className="text-xs text-base-content/60 no-underline">({research.websiteSource})</span>
               </a>
             ) : (
-              <p className="text-base-content/50 flex items-center gap-1.5"><Globe className="h-3.5 w-3.5" /> No website found</p>
+              <p className="flex items-center gap-1.5 text-base-content/60"><Globe className="h-3.5 w-3.5" /> No website found</p>
             )}
             {research.website && research.websiteConfirmed === false && (
-              <p className="flex items-start gap-1.5 rounded-md bg-warning/15 px-2 py-1 text-xs text-warning-content">
+              <p className="flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning/10 px-2 py-1 text-xs">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
                 Check this is the company&apos;s website: nothing on it points to Pakistan. The agent asks you before emailing it.
               </p>
             )}
             {research.emailSource === "web search" && research.emails.length > 0 && (
-              <p className="text-xs text-base-content/50">Emails found on the web (not on their website)</p>
+              <p className="text-xs text-base-content/60">Emails found on the web (not on their website)</p>
             )}
             {research.emails.map((email) => (
               <a key={email} href={`mailto:${email}`} className="flex items-center gap-1.5 hover:text-primary">
@@ -96,16 +98,16 @@ function CompanyCard({ lead, busy, onResearch }) {
           </div>
 
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-wide text-base-content/50">Who to contact</p>
+            <p className="text-xs font-bold text-base-content/70">Who to contact</p>
             {research.decisionMakers.length === 0 && research.contacts.length === 0 && (
-              <p className="text-base-content/50 text-xs">Nobody found yet.</p>
+              <p className="text-xs text-base-content/60">Nobody found yet.</p>
             )}
             {research.decisionMakers.map((person) => (
               <a key={person.linkedinUrl} href={person.linkedinUrl} target="_blank" rel="noopener noreferrer" className="flex items-start gap-1.5 hover:text-primary">
                 <UserRound className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                 <span>
                   <span className="font-medium">{person.name}</span>{" "}
-                  <span className="badge badge-outline badge-xs align-middle">{ROLE_LABEL[person.role]}</span>
+                  <span className="rounded-full border border-base-300 px-1.5 py-px align-middle text-[10px] font-medium text-base-content/70">{ROLE_LABEL[person.role]}</span>
                   <span className="block text-xs text-base-content/60">{person.title}</span>
                 </span>
               </a>
@@ -122,7 +124,7 @@ function CompanyCard({ lead, busy, onResearch }) {
           </div>
 
           {research.notes?.length > 0 && (
-            <ul className="md:col-span-2 text-xs text-base-content/50 list-disc pl-4">
+            <ul className="list-disc pl-4 text-xs text-base-content/60 md:col-span-2">
               {research.notes.map((n) => <li key={n}>{n}</li>)}
             </ul>
           )}
@@ -134,26 +136,21 @@ function CompanyCard({ lead, busy, onResearch }) {
 
 /** Research step for company leads (Rozee.pk, Indeed). */
 export default function CompanyResearch({ campaignId, platform }) {
-  const [leads, setLeads] = useState(null);
-  const [status, setStatus] = useState(null);
   const [busyIds, setBusyIds] = useState(new Set());
   const [batch, setBatch] = useState(null); // { done, total } while "Research all" runs
   const [merging, setMerging] = useState(false);
 
-  const load = useCallback(async () => {
-    const res = await fetch(`/api/campaigns/${campaignId}/leads`);
-    const data = await res.json();
-    setLeads((data.leads || []).filter((l) => l.source === platform));
-  }, [campaignId, platform]);
-
-  useEffect(() => {
-    setLeads(null);
-    load().catch(() => setLeads([]));
-  }, [load]);
-
-  useEffect(() => {
-    fetch("/api/sales/research/status").then((r) => r.json()).then(setStatus).catch(() => {});
-  }, []);
+  // The campaign's leads, cached and shared with Find and Outreach (docs/ai-hiring/21 §9)
+  const [leadData, setLeadData, load, leadsQuery] = useSalesData(salesKeys.campaignLeads(campaignId), `/api/campaigns/${campaignId}/leads`, { enabled: Boolean(campaignId) });
+  const leadsFailed = leadsQuery.isError;
+  const leads = useMemo(() => (leadData ? (leadData.leads || []).filter((l) => l.source === platform) : leadsFailed ? [] : null), [leadData, leadsFailed, platform]);
+  // A change to one lead goes into the shared cache, so Find and Outreach show it too
+  const setLeads = useCallback(
+    (update) => setLeadData((prev) => (prev ? { ...prev, leads: update(prev.leads || []) } : prev)),
+    [setLeadData],
+  );
+  // Which research provider is set up (rarely changes)
+  const [status] = useSalesData(salesKeys.researchStatus, "/api/sales/research/status", { staleTime: SALES_SETUP_STALE_MS });
 
   const duplicates = useMemo(() => (leads ? findDuplicateCompanies(leads) : []), [leads]);
   const duplicateCount = duplicates.reduce((n, d) => n + d.merge.length, 0);
@@ -227,23 +224,28 @@ export default function CompanyResearch({ campaignId, platform }) {
   if (!leads) {
     return (
       <div className="flex justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        <span className="loading loading-spinner loading-md text-primary" />
       </div>
     );
   }
 
   if (!leads.length) {
-    return <p className="text-sm text-base-content/60 rounded-lg border border-dashed border-base-300 bg-base-100 p-6 text-center">No companies from this platform yet. Find some in step 2.</p>;
+    return (
+      <div className={`flex flex-col items-center p-8 text-center ${SURFACE}`}>
+        <IconChip icon={Building2} size="lg" />
+        <p className="mt-3 text-sm text-base-content/70">No companies from this platform yet. Find some in step 2.</p>
+      </div>
+    );
   }
 
   return (
     <div className="space-y-4">
       {status?.searchProvider === "duckduckgo" && (
-        <div role="alert" className="alert alert-warning text-sm items-start">
-          <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+        <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
           <div>
             <p className="font-semibold">Using free search, which blocks after a few searches</p>
-            <p className="text-xs opacity-80">
+            <p className="text-xs text-base-content/70">
               Websites and contact details still work. For reliable website and decision-maker search add a free SERPER_API_KEY (serper.dev, 2,500 searches) to .env.local
               {status.hunter ? "." : ", and optionally HUNTER_API_KEY (hunter.io) for named email contacts."}
             </p>
@@ -252,12 +254,12 @@ export default function CompanyResearch({ campaignId, platform }) {
       )}
 
       {duplicateCount > 0 && (
-        <div role="status" className="alert text-sm">
-          <Merge className="h-4 w-4" />
+        <div role="status" className="flex flex-wrap items-center gap-2.5 rounded-xl border border-base-300 bg-base-100 px-4 py-2.5 text-sm [[data-theme=reachly-dark]_&]:bg-base-200">
+          <Merge className="h-4 w-4 shrink-0 text-primary" />
           <span className="flex-1">
             {duplicateCount} job post{duplicateCount === 1 ? " belongs" : "s belong"} to companies already in this list. Combine them so each company is one lead.
           </span>
-          <button className="btn btn-sm" onClick={combine} disabled={merging}>
+          <button className={`${CONTROL} ${CONTROL_OFF} disabled:opacity-50`} onClick={combine} disabled={merging}>
             {merging && <Loader2 className="h-4 w-4 animate-spin" />} Combine
           </button>
         </div>
@@ -267,24 +269,28 @@ export default function CompanyResearch({ campaignId, platform }) {
         <div className="text-sm">
           <p><span className="font-semibold">{researched}</span> of <span className="font-semibold">{leads.length}</span> companies researched</p>
           {missingEmail.length > 0 && (
-            <p className="text-xs text-base-content/60">
+            <p className="text-xs text-base-content/70">
               {missingEmail.length} without an email: {onLinkedInOnly} can be reached on LinkedIn (decision-maker found), {missingEmail.length - onLinkedInOnly} need a contact
             </p>
           )}
         </div>
         <div className="flex flex-wrap gap-2">
           {missingEmail.length > 0 && (
-            <button className="btn btn-outline btn-sm gap-2" onClick={lookAgain} disabled={Boolean(batch)} title="Reads more of their website and searches the web for addresses on their domain">
+            <button className={`${CONTROL} ${CONTROL_OFF} disabled:opacity-50`} onClick={lookAgain} disabled={Boolean(batch)} title="Reads more of their website and searches the web for addresses on their domain">
               <Mail className="h-4 w-4" /> Look again for {missingEmail.length} missing email{missingEmail.length === 1 ? "" : "s"}
             </button>
           )}
-          <button className="btn btn-primary btn-sm gap-2" onClick={researchAll} disabled={Boolean(batch) || researched === leads.length}>
+          <button className={`${CONTROL} ${CONTROL_ON} disabled:cursor-not-allowed disabled:opacity-50`} onClick={researchAll} disabled={Boolean(batch) || researched === leads.length}>
             {batch ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
             {batch ? `Researching ${batch.done} of ${batch.total}…` : "Research the rest"}
           </button>
         </div>
       </div>
-      {batch && <progress className="progress progress-primary w-full" value={batch.done} max={batch.total} />}
+      {batch && (
+        <div className="h-1.5 overflow-hidden rounded-full bg-base-200 [[data-theme=reachly-dark]_&]:bg-base-300" role="progressbar" aria-valuenow={batch.done} aria-valuemax={batch.total}>
+          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${batch.total ? (batch.done / batch.total) * 100 : 0}%` }} />
+        </div>
+      )}
 
       <div className="space-y-3">
         {leads.map((lead) => (
@@ -292,7 +298,7 @@ export default function CompanyResearch({ campaignId, platform }) {
         ))}
       </div>
 
-      <p className="text-xs text-base-content/50 flex items-center gap-1">
+      <p className="flex items-center gap-1 text-xs text-base-content/60">
         <ExternalLink className="h-3 w-3" /> Job titles open the original job post.
       </p>
     </div>

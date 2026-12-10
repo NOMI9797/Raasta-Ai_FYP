@@ -106,7 +106,7 @@ export class InterviewSession {
 
 **Time budget.** The interview length is not fixed: the recruiter sets it per job (`hiring_config.interviewMaxMinutes`, 5–120 minutes, default 25; presets and a live preview in the job's "Hiring automation" card), and the interview is planned around it (`libs/interview/time-plan.js`, pure functions the settings screen shares, so what it promises is what the interviewer does). `maxMs = interviewMaxMinutes × 60000`.
 - **How many questions.** `questionCount` is the *pool* (the bank). The interviewer asks as many as fit: `floor((length − 1 min) / 2.5 min)`, at least 1, at most the pool. 10 minutes asks 3 of 8, 25 minutes asks all 8, 60 minutes asks all 8 and spends the rest on follow-ups (the settings card says when to raise the pool). When the pool is trimmed, every topic (technical, role, behavioural) keeps a question and heavier-weighted questions win; the picks keep the bank's order. The plan is fixed when the session is created and saved in `state` (`questionQueue`, `totalQuestions`), so a resumed interview follows the same plan. `interviews.total_questions` and the final evaluation use the planned count ("answered 3 of 3"), not the size of the bank.
-- **Follow-ups.** A follow-up is asked only while every question still to come keeps 1.5 minutes, plus 20 s to say goodbye, plus the follow-up's own 75 s (`followUpAffordable`). So short interviews get few follow-ups, long ones get up to `maxFollowUps`, and a follow-up never crowds out a planned question. (It replaces the old fixed "≥ 3 minutes left".)
+- **Follow-ups.** A follow-up is asked only while every question still to come keeps 1.5 minutes, plus 20 s to say goodbye, plus the follow-up's own 75 s (`followUpAffordable`). A second follow-up on the same question also needs room for every question still to come to get one too (`followUpAllowed`), so the first question can't take them all. So short interviews get few follow-ups, long ones get up to `maxFollowUps`, and a follow-up never crowds out a planned question. (It replaces the old fixed "≥ 3 minutes left".) *What* is followed up is the follow-up policy below.
 - Before asking a new base question, require ≥ 1.5 minutes left; otherwise close.
 - **Warnings.** `time_warning` at a quarter of the length (at most 5 minutes) and at 1 minute: 25 min → 5 and 1; 10 min → 2 and 1; 5 min → 1. "5 minutes left" in a 5-minute interview meant nothing.
 - The greeting says what to expect ("I'll ask you 3 questions in up to 10 minutes, and the interview is conducted in English"); the invite email, the candidate's welcome screen and the room's countdown say "up to N minutes".
@@ -152,8 +152,24 @@ synthesize(text, { voice = process.env.TTS_VOICE || 'am_michael' }) → { audio:
 - **Latency tweak (optional):** split the text into sentences, synthesise the first sentence, send it, and stream the rest as further `ai_speaking` chunks with the same `turnId` and `part` index.
 - Cache the greeting and closing per job and voice in memory.
 
+## Follow-up policy (`libs/interview/follow-up-policy.js`)
+A follow-up serves the **planned question** and the **job's requirements**. It probes one specific gap, never a tangent the candidate raised. The review behind this, with examples, is [23-interviewer-follow-ups.md](23-interviewer-follow-ups.md).
+- **Classify the reply first** (no LLM): empty or filler, "repeat the question", a refusal or "I don't know", "I've never used it", short, long, or an answer; plus steering ("can we talk about X instead", "what's the salary?").
+- **Repeat request or nothing heard:** the question again ("Of course. …" / "I didn't catch an answer there. …"). It is not an answer, not scored, and limited by `MAX_REPEATS`.
+- **Refusal or "never used it":** move on.
+- **Off topic or steering:** back to the question once per planned question (polite answer for questions to the interviewer), then move on. Never followed up. Only the model calls an answer off topic.
+- **Otherwise the analyzer gives up to two gaps**, judged against the planned question, its ideal answer and keywords, and the job's skills, also for answers to a follow-up:
+  - `missing_depth`
+  - `missing_example`
+  - `unverified_claim` (must concern the question or a requirement)
+  - `inaccuracy` (must concern the question or a requirement)
+
+  They are probed in the order inaccuracy, depth, example, claim. No gap means move on. Each gap is probed once per question. A follow-up answered in fewer than 8 words means move on.
+- **No repeats:** the follow-up prompt lists the questions already asked and those planned for later, and a generated question that overlaps one of them is replaced by the gap's own fallback (or dropped).
+- `follow_up_reason` holds the gap type or `redirect_*`. Re-asks are transcript turns without a response row.
+
 ## LLM usage per answer (target)
-1. Analyzer (1 JSON call: new topic, contradiction, deep experience) + heuristics
+1. Analyzer (1 JSON call: relevance, steering, gaps on the planned question; plus new topic, contradiction, deep experience for the record) + heuristics. Skipped for empty answers, repeat requests, refusals, and when there is no time for a follow-up or a redirect
 2. Follow-up generation (only if needed)
 3. Scoring (async, doesn't block the next question)
 

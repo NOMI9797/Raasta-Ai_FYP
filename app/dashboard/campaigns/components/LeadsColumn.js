@@ -67,7 +67,7 @@ function SortableLeadItem({ lead, isSelected, onSelect, getDisplayName, getStatu
       style={style}
       {...attributes}
       {...listeners}
-      className={`card bg-base-100 border border-base-300 cursor-grab active:cursor-grabbing transition-all hover:shadow-sm ${
+      className={`card rounded-2xl border border-base-300 bg-base-100 shadow-[0_1px_2px_rgba(16,24,40,0.04)] [[data-theme=reachly-dark]_&]:bg-base-200 cursor-grab active:cursor-grabbing transition-all hover:shadow-sm ${
         isSelected
           ? "ring-2 ring-primary bg-primary/5"
           : "hover:bg-base-200"
@@ -153,7 +153,7 @@ function SortableLeadItem({ lead, isSelected, onSelect, getDisplayName, getStatu
               </div>
 
               {lead.source && lead.source !== 'linkedin' && (
-                <div className="badge badge-sm badge-outline">
+                <div className="inline-flex items-center rounded-full border border-base-300 px-2 py-px text-[11px] font-medium text-base-content/80">
                   {getPlatformMeta(lead.source)?.shortLabel || lead.source}
                 </div>
               )}
@@ -173,7 +173,7 @@ function SortableLeadItem({ lead, isSelected, onSelect, getDisplayName, getStatu
               </div>
             )}
 
-            <p className="text-xs text-base-content/40 truncate mt-1">
+            <p className="text-xs text-base-content/60 truncate mt-1">
               {lead.url}
             </p>
 
@@ -456,7 +456,7 @@ const LeadsColumn = memo(function LeadsColumn({
   const getStatusIcon = (status) => {
     switch (status) {
       case "pending":
-        return <Clock className="h-4 w-4 text-base-content/40" />;
+        return <Clock className="h-4 w-4 text-base-content/60" />;
       case "processing":
         return <Loader2 className="h-4 w-4 text-primary animate-spin" />;
       case "completed":
@@ -497,7 +497,7 @@ const LeadsColumn = memo(function LeadsColumn({
       <div className="h-full flex flex-col items-center py-4 bg-base-100">
         <button
           onClick={onToggleCollapse}
-          className="btn btn-ghost btn-sm btn-circle mb-4"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-200 hover:text-base-content disabled:opacity-50 mb-4"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -515,14 +515,14 @@ const LeadsColumn = memo(function LeadsColumn({
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <h2 className="font-bold text-base-content">Leads</h2>
-            <div className="badge badge-primary badge-sm">{leads.length}</div>
+            <div className="inline-flex items-center rounded-full bg-primary/10 px-2 py-px text-[11px] font-semibold text-primary">{leads.length}</div>
             
             {/* Connection Status Legend */}
             <div className="dropdown dropdown-end">
               <div 
                 tabIndex={0} 
                 role="button" 
-                className="btn btn-ghost btn-circle btn-xs"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-200 hover:text-base-content disabled:opacity-50"
                 title="Connection status indicators"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" className="w-4 h-4 stroke-current">
@@ -556,7 +556,7 @@ const LeadsColumn = memo(function LeadsColumn({
           </div>
           <button
             onClick={onToggleCollapse}
-            className="btn btn-ghost btn-sm btn-circle"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-200 hover:text-base-content disabled:opacity-50"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -564,11 +564,11 @@ const LeadsColumn = memo(function LeadsColumn({
 
         {/* Search */}
         <div className="relative mb-2">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-base-content/40" />
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-base-content/60" />
           <input
             type="text"
             placeholder="Search leads..."
-            className="input input-bordered w-full pl-9 input-sm"
+            className="h-9 w-full rounded-lg border border-base-300 bg-base-100 px-3 text-sm outline-none transition-colors focus:border-primary/50 [[data-theme=reachly-dark]_&]:bg-base-200 pl-9"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -578,7 +578,7 @@ const LeadsColumn = memo(function LeadsColumn({
         {!singleSource && (
           <div className="mb-2">
             <select
-              className="select select-bordered select-sm w-full"
+              className="select select-sm h-9 min-h-9 rounded-lg border-base-300 bg-base-100 text-sm font-semibold text-base-content/80 focus:border-primary/50 focus:outline-none [[data-theme=reachly-dark]_&]:bg-base-200 w-full"
               value={sourceFilter}
               onChange={(e) => setSourceFilter(e.target.value)}
             >
@@ -597,7 +597,7 @@ const LeadsColumn = memo(function LeadsColumn({
           <button
             onClick={handleRunSelected}
             disabled={!selectedLead || isProcessing}
-            className="btn btn-primary btn-sm gap-1"
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 border-primary bg-primary text-primary-content hover:bg-primary/90"
           >
             <Play className="h-3 w-3" />
             Run Selected
@@ -605,7 +605,7 @@ const LeadsColumn = memo(function LeadsColumn({
           <button
             onClick={handleRunAll}
             disabled={isProcessing || !canRunAll}
-            className="btn btn-secondary btn-sm gap-1"
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 border-base-300 bg-base-100 text-base-content/80 hover:border-primary/30 hover:text-primary [[data-theme=reachly-dark]_&]:bg-base-200"
           >
             <Play className="h-3 w-3" />
             Run All
@@ -618,7 +618,7 @@ const LeadsColumn = memo(function LeadsColumn({
             <button
               onClick={() => checkConnections()}
               disabled={isChecking || isProcessing}
-              className="btn btn-primary btn-sm gap-1 w-full"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 border-primary bg-primary text-primary-content hover:bg-primary/90 w-full"
               title="Check for accepted LinkedIn connection requests"
             >
               {isChecking ? (
@@ -635,14 +635,14 @@ const LeadsColumn = memo(function LeadsColumn({
         <div className="grid grid-cols-2 gap-2 mb-2">
           <button
             onClick={() => setShowAddForm(!showAddForm)}
-            className="btn btn-outline btn-sm gap-1"
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 border-base-300 bg-base-100 text-base-content/80 hover:border-primary/30 hover:text-primary [[data-theme=reachly-dark]_&]:bg-base-200"
           >
             <Plus className="h-3 w-3" />
             Add URLs
           </button>
           <button
             onClick={handleImportCSV}
-            className="btn btn-outline btn-sm gap-1"
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 border-base-300 bg-base-100 text-base-content/80 hover:border-primary/30 hover:text-primary [[data-theme=reachly-dark]_&]:bg-base-200"
           >
             <Upload className="h-3 w-3" />
             Import CSV
@@ -655,7 +655,7 @@ const LeadsColumn = memo(function LeadsColumn({
             <button
               onClick={() => setShowClearErrorDialog(true)}
               disabled={isClearingErrors}
-              className="btn btn-error btn-sm w-full gap-1"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 border-error/30 bg-error/5 text-error hover:bg-error/10 w-full"
             >
               <Trash2 className="h-3 w-3" />
               {isClearingErrors ? "Removing..." : `Remove ${errorLeadsCount} Error Lead${errorLeadsCount > 1 ? 's' : ''}`}
@@ -671,7 +671,7 @@ const LeadsColumn = memo(function LeadsColumn({
         <div className="p-4 border-b border-base-300 bg-base-200">
           <textarea
             placeholder="Paste LinkedIn or Rozee.pk URLs (one per line)..."
-            className="textarea textarea-bordered w-full mb-3 textarea-sm"
+            className="w-full rounded-lg border border-base-300 bg-base-100 p-3 text-sm outline-none transition-colors focus:border-primary/50 [[data-theme=reachly-dark]_&]:bg-base-200 mb-3"
             rows={4}
             value={newUrls}
             onChange={(e) => setNewUrls(e.target.value)}
@@ -680,13 +680,13 @@ const LeadsColumn = memo(function LeadsColumn({
             <button
               onClick={() => handleAddUrls()}
               disabled={!newUrls.trim()}
-              className="btn btn-primary btn-sm"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 border-primary bg-primary text-primary-content hover:bg-primary/90"
             >
               Add Leads
             </button>
             <button
               onClick={() => setShowAddForm(false)}
-              className="btn btn-ghost btn-sm"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 border-base-300 bg-base-100 text-base-content/80 hover:border-primary/30 hover:text-primary [[data-theme=reachly-dark]_&]:bg-base-200"
             >
               Cancel
             </button>
@@ -744,14 +744,14 @@ const LeadsColumn = memo(function LeadsColumn({
               <button
                 onClick={() => setShowClearErrorDialog(false)}
                 disabled={isClearingErrors}
-                className="btn btn-ghost btn-sm"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 border-base-300 bg-base-100 text-base-content/80 hover:border-primary/30 hover:text-primary [[data-theme=reachly-dark]_&]:bg-base-200"
               >
                 Cancel
               </button>
               <button
                 onClick={handleClearErrorLeads}
                 disabled={isClearingErrors}
-                className="btn btn-error btn-sm gap-1"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 border-error/30 bg-error/5 text-error hover:bg-error/10"
               >
                 {isClearingErrors ? (
                   <>

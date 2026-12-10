@@ -52,10 +52,10 @@ function RozeeJobLeadCard({ lead }) {
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="font-semibold text-base-content">{lead.title || enr.pageTitle || "Role"}</h3>
             {conv?.tier && (
-              <span className="badge badge-sm badge-primary">Tier {conv.tier}</span>
+              <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-px text-[11px] font-semibold text-primary">Tier {conv.tier}</span>
             )}
             {typeof conv?.score === "number" && (
-              <span className="badge badge-sm badge-outline">Score {conv.score}</span>
+              <span className="inline-flex items-center rounded-full border border-base-300 px-2 py-px text-[11px] font-medium text-base-content/80">Score {conv.score}</span>
             )}
           </div>
           <p className="text-sm text-base-content/70 mt-1">
@@ -67,7 +67,7 @@ function RozeeJobLeadCard({ lead }) {
         </div>
         <button
           type="button"
-          className="btn btn-ghost btn-xs btn-circle shrink-0"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-200 hover:text-base-content disabled:opacity-50 shrink-0"
           onClick={() => window.open(lead.url, "_blank")}
           title="Open job on Rozee"
         >
@@ -91,7 +91,7 @@ function RozeeJobLeadCard({ lead }) {
           </div>
           <div className="flex flex-wrap gap-1.5">
             {skills.slice(0, 24).map((s, i) => (
-              <span key={`${s}-${i}`} className="badge badge-outline badge-sm">
+              <span key={`${s}-${i}`} className="inline-flex items-center rounded-full border border-base-300 px-2 py-px text-[11px] font-medium text-base-content/80">
                 {s}
               </span>
             ))}
@@ -130,7 +130,7 @@ function RozeeJobLeadCard({ lead }) {
             {emails.length ? (
               <div className="flex flex-wrap gap-1.5">
                 {emails.map((e) => (
-                  <a key={e} href={`mailto:${e}`} className="badge badge-outline badge-sm">
+                  <a key={e} href={`mailto:${e}`} className="inline-flex items-center rounded-full border border-base-300 px-2 py-px text-[11px] font-medium text-base-content/80">
                     {e}
                   </a>
                 ))}
@@ -175,7 +175,7 @@ function RozeeJobLeadCard({ lead }) {
             {signalList.length ? (
               <div className="flex flex-wrap gap-1.5">
                 {signalList.map((s) => (
-                  <span key={s} className="badge badge-outline badge-sm">
+                  <span key={s} className="inline-flex items-center rounded-full border border-base-300 px-2 py-px text-[11px] font-medium text-base-content/80">
                     {s}
                   </span>
                 ))}
@@ -253,7 +253,7 @@ function RozeeJobLeadCard({ lead }) {
                   {Array.isArray(websiteResearch.emails) && websiteResearch.emails.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5 mb-2">
                       {websiteResearch.emails.map((e) => (
-                        <a key={e} href={`mailto:${e}`} className="badge badge-outline badge-sm">
+                        <a key={e} href={`mailto:${e}`} className="inline-flex items-center rounded-full border border-base-300 px-2 py-px text-[11px] font-medium text-base-content/80">
                           {e}
                         </a>
                       ))}
@@ -264,7 +264,7 @@ function RozeeJobLeadCard({ lead }) {
                   {Array.isArray(websiteResearch.phones) && websiteResearch.phones.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mt-2">
                       {websiteResearch.phones.map((p, i) => (
-                        <span key={`${p}-${i}`} className="badge badge-outline badge-sm">
+                        <span key={`${p}-${i}`} className="inline-flex items-center rounded-full border border-base-300 px-2 py-px text-[11px] font-medium text-base-content/80">
                           {p}
                         </span>
                       ))}
@@ -336,7 +336,7 @@ function RozeeJobLeadCard({ lead }) {
                       companyProfile.companySpecialties.length > 0 && (
                         <div className="flex flex-wrap gap-1.5 mt-2">
                           {companyProfile.companySpecialties.slice(0, 20).map((s, i) => (
-                            <span key={`${s}-${i}`} className="badge badge-outline badge-sm">
+                            <span key={`${s}-${i}`} className="inline-flex items-center rounded-full border border-base-300 px-2 py-px text-[11px] font-medium text-base-content/80">
                               {s}
                             </span>
                           ))}
@@ -353,7 +353,7 @@ function RozeeJobLeadCard({ lead }) {
                       companyProfile.companyEmails.length > 0 && (
                         <div className="flex flex-wrap gap-1.5 mb-2">
                           {companyProfile.companyEmails.map((e) => (
-                            <a key={e} href={`mailto:${e}`} className="badge badge-outline badge-sm">
+                            <a key={e} href={`mailto:${e}`} className="inline-flex items-center rounded-full border border-base-300 px-2 py-px text-[11px] font-medium text-base-content/80">
                               {e}
                             </a>
                           ))}
@@ -363,7 +363,7 @@ function RozeeJobLeadCard({ lead }) {
                       companyProfile.companyPhones.length > 0 && (
                         <div className="flex flex-wrap gap-1.5">
                           {companyProfile.companyPhones.map((p, i) => (
-                            <span key={`${p}-${i}`} className="badge badge-outline badge-sm">
+                            <span key={`${p}-${i}`} className="inline-flex items-center rounded-full border border-base-300 px-2 py-px text-[11px] font-medium text-base-content/80">
                               {p}
                             </span>
                           ))}
@@ -428,7 +428,7 @@ function RozeeCandidateCard({ lead }) {
               {lead.name || "Rozee Candidate"}
             </h3>
             <button
-              className="btn btn-ghost btn-xs btn-circle"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-200 hover:text-base-content disabled:opacity-50"
               onClick={() => window.open(lead.url, "_blank")}
               title="Open Rozee profile"
             >
@@ -453,11 +453,11 @@ function RozeeCandidateCard({ lead }) {
           <div className="flex items-center gap-2 mb-2 text-sm font-semibold text-base-content">
             <Sparkles className="h-4 w-4 text-emerald-600" />
             Skills
-            <span className="badge badge-sm">{skills.length}</span>
+            <span className="inline-flex items-center rounded-full bg-base-200 px-2 py-px text-[11px] font-semibold text-base-content/70">{skills.length}</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {skills.slice(0, 30).map((s, i) => (
-              <span key={`${s}-${i}`} className="badge badge-outline badge-sm">
+              <span key={`${s}-${i}`} className="inline-flex items-center rounded-full border border-base-300 px-2 py-px text-[11px] font-medium text-base-content/80">
                 {s}
               </span>
             ))}
@@ -523,7 +523,7 @@ const PostsColumn = memo(function PostsColumn({ selectedLead, collapsed, onToggl
       <div className="h-full flex flex-col items-center py-4 bg-base-100">
         <button
           onClick={onToggleCollapse}
-          className="btn btn-ghost btn-sm btn-circle mb-4"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-200 hover:text-base-content disabled:opacity-50 mb-4"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -548,7 +548,7 @@ const PostsColumn = memo(function PostsColumn({ selectedLead, collapsed, onToggl
           <div className="flex items-center gap-2">
             <h2 className="font-bold text-base-content">{headerTitle}</h2>
             {!isRozee && posts.length > 0 && (
-              <div className="badge badge-primary badge-sm">{posts.length}</div>
+              <div className="inline-flex items-center rounded-full bg-primary/10 px-2 py-px text-[11px] font-semibold text-primary">{posts.length}</div>
             )}
             {isRozee && (
               <div className="badge badge-sm bg-emerald-600 text-white border-none">
@@ -558,7 +558,7 @@ const PostsColumn = memo(function PostsColumn({ selectedLead, collapsed, onToggl
           </div>
           <button
             onClick={onToggleCollapse}
-            className="btn btn-ghost btn-sm btn-circle"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-200 hover:text-base-content disabled:opacity-50"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -571,7 +571,7 @@ const PostsColumn = memo(function PostsColumn({ selectedLead, collapsed, onToggl
         )}
 
         {!isRozee && lastFetched && (
-          <div className="text-xs text-base-content/40">
+          <div className="text-xs text-base-content/60">
             Last updated: {formatTimestamp(lastFetched)}
           </div>
         )}
@@ -613,7 +613,7 @@ const PostsColumn = memo(function PostsColumn({ selectedLead, collapsed, onToggl
             {posts.map((post) => (
               <div
                 key={post.id}
-                className="card bg-base-100 border border-base-300 hover:shadow-sm transition-shadow"
+                className="card rounded-2xl border border-base-300 bg-base-100 shadow-[0_1px_2px_rgba(16,24,40,0.04)] [[data-theme=reachly-dark]_&]:bg-base-200 transition-shadow hover:shadow-[0_6px_16px_-6px_rgba(16,24,40,0.10)]"
               >
                 <div className="card-body p-4">
                   <div className="flex items-start justify-between mb-3">
@@ -622,12 +622,12 @@ const PostsColumn = memo(function PostsColumn({ selectedLead, collapsed, onToggl
                       {formatTimestamp(post.timestamp)}
                     </div>
                     <div className="flex items-center gap-1">
-                      <div className="badge badge-outline badge-sm gap-1">
+                      <div className="inline-flex items-center rounded-full border border-base-300 px-2 py-px text-[11px] font-medium text-base-content/80 gap-1">
                         <TrendingUp className="h-3 w-3" />
                         {formatNumber(calculateEngagement(post.likes, post.comments, post.reposts))}
                       </div>
                       <button
-                        className="btn btn-ghost btn-xs btn-circle"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-200 hover:text-base-content disabled:opacity-50"
                         onClick={() => window.open(post.url, "_blank")}
                         title="View on LinkedIn"
                       >

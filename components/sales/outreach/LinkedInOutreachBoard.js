@@ -1,38 +1,28 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { ExternalLink, Loader2 } from "lucide-react";
+import { useMemo } from "react";
+import { ExternalLink } from "lucide-react";
+import { salesKeys, useSalesData } from "@/components/sales/salesQueries";
 
 const COLUMNS = [
-  { value: "pending", label: "Not invited", accent: "border-base-content/30", match: (l) => !l.inviteSent },
+  { value: "pending", label: "Not invited", accent: "bg-base-content/30", match: (l) => !l.inviteSent },
   {
     value: "sent",
     label: "Invite sent",
-    accent: "border-info",
+    accent: "bg-info",
     match: (l) => l.inviteSent && !["accepted", "failed", "rejected"].includes(l.inviteStatus),
   },
-  { value: "accepted", label: "Connected", accent: "border-success", match: (l) => l.inviteStatus === "accepted" && !l.messageSent },
-  { value: "messaged", label: "Message sent", accent: "border-primary", match: (l) => l.inviteStatus === "accepted" && l.messageSent },
-  { value: "failed", label: "Failed / declined", accent: "border-error", match: (l) => ["failed", "rejected"].includes(l.inviteStatus) },
+  { value: "accepted", label: "Connected", accent: "bg-success", match: (l) => l.inviteStatus === "accepted" && !l.messageSent },
+  { value: "messaged", label: "Message sent", accent: "bg-primary", match: (l) => l.inviteStatus === "accepted" && l.messageSent },
+  { value: "failed", label: "Failed / declined", accent: "bg-error", match: (l) => ["failed", "rejected"].includes(l.inviteStatus) },
 ];
 
 /** Where each LinkedIn lead of the campaign is: invite → connected → messaged. */
 export default function LinkedInOutreachBoard({ campaignId }) {
-  const [leads, setLeads] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    fetch(`/api/campaigns/${campaignId}/leads`)
-      .then((r) => r.json())
-      .then((data) => !cancelled && setLeads((data.leads || []).filter((l) => (l.source || "linkedin") === "linkedin")))
-      .catch(() => !cancelled && setLeads([]))
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [campaignId]);
+  // The campaign's leads, cached and shared with Find and Research (docs/ai-hiring/21 §9)
+  const [data, , , leadsQuery] = useSalesData(salesKeys.campaignLeads(campaignId), `/api/campaigns/${campaignId}/leads`, { enabled: Boolean(campaignId) });
+  const loading = leadsQuery.isLoading;
+  const leads = useMemo(() => (data?.leads || []).filter((l) => (l.source || "linkedin") === "linkedin"), [data]);
 
   const byColumn = useMemo(() => {
     const grouped = Object.fromEntries(COLUMNS.map((c) => [c.value, []]));
@@ -46,22 +36,23 @@ export default function LinkedInOutreachBoard({ campaignId }) {
   if (loading) {
     return (
       <div className="flex justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        <span className="loading loading-spinner loading-md text-primary" />
       </div>
     );
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
       {COLUMNS.map((column) => (
-        <div key={column.value} className={`card bg-base-200 border-t-4 ${column.accent} border-base-300 flex flex-col max-h-[60vh]`}>
-          <div className="p-3 border-b border-base-300 flex items-center justify-between">
-            <h3 className="font-semibold text-sm">{column.label}</h3>
-            <span className="badge badge-ghost badge-sm">{byColumn[column.value].length}</span>
+        <div key={column.value} className="flex max-h-[60vh] flex-col rounded-2xl border border-base-300 bg-base-200/40 [[data-theme=reachly-dark]_&]:bg-base-300/20">
+          <div className="flex items-center gap-2 border-b border-base-300 px-3.5 py-3">
+            <span className={`h-2 w-2 shrink-0 rounded-full ${column.accent}`} aria-hidden="true" />
+            <h3 className="flex-1 truncate text-sm font-bold tracking-tight">{column.label}</h3>
+            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-base-100 px-1.5 text-xs font-semibold tabular-nums text-base-content/70 [[data-theme=reachly-dark]_&]:bg-base-200">{byColumn[column.value].length}</span>
           </div>
           <div className="p-2 space-y-2 flex-1 overflow-y-auto">
             {byColumn[column.value].length === 0 ? (
-              <p className="text-xs text-base-content/40 text-center py-4">Nobody here</p>
+              <p className="py-4 text-center text-xs text-base-content/60">Nobody here</p>
             ) : (
               byColumn[column.value].map((lead) => (
                 <a
@@ -69,10 +60,10 @@ export default function LinkedInOutreachBoard({ campaignId }) {
                   href={lead.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block bg-base-100 rounded-lg border border-base-300 p-3 hover:border-primary/40"
+                  className="block rounded-xl border border-base-300 bg-base-100 p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:border-primary/30 [[data-theme=reachly-dark]_&]:bg-base-200"
                 >
                   <div className="font-medium text-sm truncate flex items-center gap-1">
-                    {lead.name || "Not read yet"} <ExternalLink className="h-3 w-3 opacity-40" />
+                    {lead.name || "Not read yet"} <ExternalLink className="h-3 w-3 text-base-content/60" />
                   </div>
                   {lead.title && <div className="text-xs text-base-content/60 truncate">{lead.title}</div>}
                 </a>

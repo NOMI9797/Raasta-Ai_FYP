@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Bot, Building2, Hand, History, Loader2, UserRound, XCircle } from "lucide-react";
 import { campaignHref } from "@/libs/sales/stages";
+import { salesKeys, useReloadOn, useSalesData } from "@/components/sales/salesQueries";
 
 // The feed is shared: a campaign's timeline (the default below) and a job's (components/hiring/JobWorkspace).
 
@@ -79,32 +80,19 @@ function Event({ e, source }) {
  * What happened in a campaign, newest first: your work, the agent's work and the leads' answers.
  * `compact` shows the latest few without filters (Overview); otherwise the full timeline (Activity tab).
  */
+const EMPTY_FEED = { events: [], totals: {} };
+
 export default function ActivityFeed({ campaignId, source: given = null, compact = false, limit = compact ? 8 : 300, refreshKey = 0, live = false }) {
   const source = useMemo(() => given || campaignSource(campaignId), [given, campaignId]);
-  const [data, setData] = useState(null);
   const [filter, setFilter] = useState("all");
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(`${source.url}?limit=${limit}`);
-      const json = await res.json();
-      if (res.ok) setData(json);
-      else setData((d) => d || { events: [], totals: {} });
-    } catch {
-      setData((d) => d || { events: [], totals: {} });
-    }
-  }, [source, limit]);
-
-  useEffect(() => {
-    load();
-  }, [load, refreshKey]);
-
-  // Follow the agent while it works
-  useEffect(() => {
-    if (!live) return undefined;
-    const timer = setInterval(load, 15000);
-    return () => clearInterval(timer);
-  }, [live, load]);
+  // The timeline, cached (docs/ai-hiring/21 §9); followed every 15 s while the agent works, and re-read
+  // when the page asks (refreshKey). A failed first read shows an empty timeline, a failed refresh keeps it.
+  const [cached, , reload, feedQuery] = useSalesData(salesKeys.activity(source.url, limit), `${source.url}?limit=${limit}`, {
+    refetchInterval: live ? 15000 : false,
+  });
+  useReloadOn(refreshKey, reload);
+  const data = cached || (feedQuery.isError ? EMPTY_FEED : null);
 
   const shown = useMemo(() => {
     const events = data?.events || [];

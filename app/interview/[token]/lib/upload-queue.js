@@ -1,7 +1,12 @@
 // Sequential recording upload queue: retry ×3 with exponential backoff, kept in memory.
 // (docs/ai-hiring/10-interview-room.md "Client audio pipeline")
+// Parts go out by priority, then in the order they were added: camera-behaviour numbers and audio
+// before video. The analysis needs only the audio and the behaviour data, so on a slow connection the
+// video backlog no longer holds it up (docs/ai-hiring/21-performance.md §9).
 
 const MAX_RETRIES = 3;
+export const UPLOAD_PRIORITY = { behavior: 0, audio: 1, video: 2 };
+const priorityOf = (kind) => UPLOAD_PRIORITY[kind] ?? 1;
 
 export class UploadQueue {
   constructor(token, { onChange, fetchImpl, sleep } = {}) {
@@ -22,7 +27,11 @@ export class UploadQueue {
   }
 
   add({ kind, part, final = false, blob }) {
-    this.items.push({ kind, part, final, blob });
+    const item = { kind, part, final, blob };
+    // Before the first waiting part of a lower priority; same-priority parts keep their order
+    const at = this.items.findIndex((queued) => priorityOf(queued.kind) > priorityOf(kind));
+    if (at === -1) this.items.push(item);
+    else this.items.splice(at, 0, item);
     this.onChange(this.status());
     if (!this.running) this.run();
   }

@@ -1,10 +1,10 @@
-// Invite / reminder / outcome emails and the dev outbox (docs/ai-hiring/08-invitations.md).
+// Invite / reminder / outcome emails, sending (Mailgun, SMTP) and the saved copy (docs/ai-hiring/08-invitations.md).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { deliverEmail, formatExpiry, inviteEmail, outcomeEmail, relativeExpiry, reminderEmail, usesDevOutbox } from "../../libs/hiring/emails";
+import { deliverEmail, emailServices, formatExpiry, inviteEmail, inviteFileKey, outcomeEmail, readInviteFile, relativeExpiry, reminderEmail } from "../../libs/hiring/emails";
 
 const VARS = {
   candidateName: "Sara Malik",
@@ -65,63 +65,79 @@ test("formatExpiry honours a configured timezone", () => {
   assert.match(formatExpiry("2026-10-10T14:30:00Z", "Asia/Karachi"), /19:30 \(Asia\/Karachi\)$/);
 });
 
-test("deliverEmail: dev outbox without a Mailgun key, never logs the link", async () => {
+// No email service in these env values; tests that need one set it
+const NO_MAIL = { MAILGUN_API_KEY: undefined, MAILGUN_DOMAIN: undefined, SMTP_SERVER: undefined, SENDER_EMAIL: undefined, SENDER_PASSWORD: undefined };
+const SMTP = { SMTP_SERVER: "smtp.gmail.com", SMTP_PORT: "587", SENDER_EMAIL: "raasta.hiring@gmail.com", SENDER_PASSWORD: "app-password" };
+const memoryStore = () => {
+  const files = new Map();
+  return { files, put: async (key, buffer) => { files.set(key, buffer.toString("utf8")); return { key }; }, read: async (key) => { if (!files.has(key)) throw new Error("not found"); return Buffer.from(files.get(key)); } };
+};
+
+test("deliverEmail: no email service set up, the email is saved as a file (real storage), and the link is never logged", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "outbox-"));
-  const saved = { key: process.env.MAILGUN_API_KEY, dir: process.env.STORAGE_LOCAL_DIR, env: process.env.NODE_ENV };
-  delete process.env.MAILGUN_API_KEY;
-  process.env.STORAGE_LOCAL_DIR = dir;
-  process.env.NODE_ENV = "test";
   const logged = [];
   const originals = { log: console.log, error: console.error, warn: console.warn };
   console.log = console.error = console.warn = (...args) => logged.push(args.join(" "));
   try {
-    const message = inviteEmail(VARS);
-    const result = await deliverEmail({ to: "sara@example.com", ...message });
-    assert.equal(result.delivered, "outbox");
-    const files = fs.readdirSync(path.join(dir, "outbox"));
-    assert.equal(files.length, 2);
-    const html = fs.readFileSync(path.join(dir, "outbox", result.file), "utf8");
-    assert.ok(html.includes(VARS.link));
+    await withEnv({ ...NO_MAIL, STORAGE_DRIVER: "local", STORAGE_LOCAL_DIR: dir, NODE_ENV: "production" }, async () => {
+      const result = await deliverEmail({ to: "sara@example.com", ...inviteEmail(VARS) }, { saveAs: "interview-iv1" });
+      assert.deepEqual(result, { delivered: "outbox", file: "interview-iv1.html" }, "production saves the file too: nothing is lost");
+      assert.ok(fs.readFileSync(path.join(dir, "outbox", "interview-iv1.html"), "utf8").includes(VARS.link));
+      assert.match(fs.readFileSync(path.join(dir, "outbox", "interview-iv1.txt"), "utf8"), /^To: sara@example.com\nSubject: /);
+      assert.ok((await readInviteFile("iv1")).toString("utf8").includes(VARS.link), "the recruiter's download finds it");
+      assert.equal(await readInviteFile("iv-other"), null);
+    });
     assert.ok(!logged.join("\n").includes(VARS.link), "the link is never logged");
-
-    process.env.NODE_ENV = "production";
-    await assert.rejects(deliverEmail({ to: "a@b.c", ...message }), /MAILGUN_API_KEY/);
-
-    const sent = [];
-    const custom = await deliverEmail({ to: "a@b.c", ...message }, { send: async (m) => sent.push(m) });
-    assert.equal(custom.delivered, "custom");
-    assert.match(sent[0].from, /noreply/);
   } finally {
     Object.assign(console, originals);
-    if (saved.key) process.env.MAILGUN_API_KEY = saved.key;
-    process.env.STORAGE_LOCAL_DIR = saved.dir ?? "";
-    if (!saved.dir) delete process.env.STORAGE_LOCAL_DIR;
-    process.env.NODE_ENV = saved.env ?? "";
-    if (!saved.env) delete process.env.NODE_ENV;
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test("usesDevOutbox: production needs EMAIL_OUTBOX=local to keep the outbox; a Mailgun key always wins", () => {
-  const saved = { key: process.env.MAILGUN_API_KEY, env: process.env.NODE_ENV, outbox: process.env.EMAIL_OUTBOX };
-  try {
-    delete process.env.MAILGUN_API_KEY;
-    delete process.env.EMAIL_OUTBOX;
-    process.env.NODE_ENV = "production";
-    assert.equal(usesDevOutbox(), false);
-    process.env.EMAIL_OUTBOX = "local";
-    assert.equal(usesDevOutbox(), true);
-    process.env.MAILGUN_API_KEY = "key-123";
-    assert.equal(usesDevOutbox(), false, "with a key the email is really sent");
-    delete process.env.EMAIL_OUTBOX;
-    process.env.NODE_ENV = "development";
-    delete process.env.MAILGUN_API_KEY;
-    assert.equal(usesDevOutbox(), true);
-  } finally {
-    for (const [name, value] of [["MAILGUN_API_KEY", saved.key], ["NODE_ENV", saved.env], ["EMAIL_OUTBOX", saved.outbox]]) {
-      if (value === undefined) delete process.env[name]; else process.env[name] = value;
-    }
-  }
+test("deliverEmail: a custom sender gets the default from address", async () => {
+  const sent = [];
+  const custom = await deliverEmail({ to: "a@b.co", ...inviteEmail(VARS) }, { send: async (m) => sent.push(m) });
+  assert.equal(custom.delivered, "custom");
+  assert.match(sent[0].from, /noreply/);
+});
+
+test("emailServices: Mailgun first, then SMTP; SMTP needs server, sender and password", () => {
+  assert.deepEqual(emailServices({}), []);
+  assert.deepEqual(emailServices({ ...SMTP, SENDER_PASSWORD: "" }), []);
+  assert.deepEqual(emailServices(SMTP), ["smtp"]);
+  assert.deepEqual(emailServices({ ...SMTP, MAILGUN_API_KEY: "key-1" }), ["mailgun", "smtp"]);
+  assert.equal(inviteFileKey("iv1"), "outbox/interview-iv1.html");
+  assert.equal(inviteFileKey("../x"), "outbox/interview-.._x.html", "an id can't leave the outbox folder");
+});
+
+test("deliverEmail: through SMTP (Gmail) from SENDER_EMAIL with the display name kept, replies to the recruiter", async () => {
+  const mails = [];
+  const transport = { sendMail: async (m) => { mails.push(m); return { messageId: "<m1@gmail.com>" }; } };
+  const store = memoryStore();
+  const result = await deliverEmail({ to: "sara@example.com", replyTo: "recruiter@acme.com", ...inviteEmail(VARS) }, { transport, put: store.put, env: { ...NO_MAIL, ...SMTP } });
+  assert.deepEqual(result, { delivered: "smtp", id: "<m1@gmail.com>" });
+  assert.deepEqual(mails[0].from, { name: "Raasta-AI", address: "raasta.hiring@gmail.com" });
+  assert.equal(mails[0].to, "sara@example.com");
+  assert.equal(mails[0].replyTo, "recruiter@acme.com");
+  assert.ok(mails[0].html.includes(VARS.link) && mails[0].text.includes(VARS.link));
+  assert.equal(store.files.size, 0, "a sent email isn't saved");
+});
+
+test("deliverEmail: Mailgun failing falls back to SMTP", async () => {
+  const client = { messages: { create: async () => { throw Object.assign(new Error("Forbidden"), { status: 403 }); } } };
+  const transport = { sendMail: async () => ({ messageId: "<m2@gmail.com>" }) };
+  const result = await deliverEmail({ to: "sara@example.com", ...inviteEmail(VARS) }, { client, transport, env: { ...SMTP, MAILGUN_API_KEY: "key-1", MAILGUN_DOMAIN: "sandbox1.mailgun.org" } });
+  assert.deepEqual(result, { delivered: "smtp", id: "<m2@gmail.com>" });
+});
+
+test("deliverEmail: every service failing throws with what to fix, after saving the copy", async () => {
+  const transport = { sendMail: async () => { throw Object.assign(new Error("Invalid login"), { code: "EAUTH", responseCode: 535 }); } };
+  const store = memoryStore();
+  await assert.rejects(
+    deliverEmail({ to: "sara@example.com", ...inviteEmail(VARS) }, { transport, put: store.put, saveAs: "interview-iv9", env: { ...NO_MAIL, ...SMTP } }),
+    (e) => /could not send/.test(e.message) && /app password/.test(e.hint) && e.savedFile === "interview-iv9.html" && !e.message.includes("app-password"),
+  );
+  assert.ok(store.files.get("outbox/interview-iv9.html").includes(VARS.link));
 });
 
 // ───────────────────────────── layout ─────────────────────────────
@@ -193,7 +209,7 @@ function withEnv(values, fn) {
 test("deliverEmail: with a key and a domain the email goes through Mailgun, from the configured sender, replies to the recruiter", async () => {
   const calls = [];
   const client = { messages: { create: async (domain, data) => { calls.push({ domain, data }); return { id: "<id@mg.example.com>", message: "Queued." }; } } };
-  await withEnv({ MAILGUN_API_KEY: "key-1", MAILGUN_DOMAIN: "mg.example.com", MAILGUN_FROM: undefined, NODE_ENV: "production" }, async () => {
+  await withEnv({ ...NO_MAIL, MAILGUN_API_KEY: "key-1", MAILGUN_DOMAIN: "mg.example.com", MAILGUN_FROM: undefined, NODE_ENV: "production" }, async () => {
     const message = inviteEmail(VARS);
     const result = await deliverEmail({ to: "sara@example.com", replyTo: "recruiter@acme.com", tags: ["interview-invite"], ...message }, { client });
     assert.deepEqual(result, { delivered: "mailgun", id: "<id@mg.example.com>" });
@@ -209,7 +225,8 @@ test("deliverEmail: with a key and a domain the email goes through Mailgun, from
 });
 
 test("deliverEmail: a key without a domain fails loudly instead of quietly using the outbox", async () => {
-  await withEnv({ MAILGUN_API_KEY: "key-1", MAILGUN_DOMAIN: undefined, NODE_ENV: "development" }, async () => {
-    await assert.rejects(deliverEmail({ to: "a@b.co", ...inviteEmail(VARS) }), /MAILGUN_DOMAIN is not set/);
+  const store = memoryStore();
+  await withEnv({ ...NO_MAIL, MAILGUN_API_KEY: "key-1", NODE_ENV: "development" }, async () => {
+    await assert.rejects(deliverEmail({ to: "a@b.co", ...inviteEmail(VARS) }, { put: store.put }), /MAILGUN_DOMAIN is not set/);
   });
 });

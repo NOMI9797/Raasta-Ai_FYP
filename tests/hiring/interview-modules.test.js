@@ -119,17 +119,25 @@ test("follow-up: LLM text is cleaned; the fallback table is used on failure", as
   assert.equal(generic.question, "Can you elaborate on that?");
 });
 
-test("follow-up prompt lists the detected issues and drills deeper after the first follow-up", () => {
+test("follow-up prompt is anchored to the planned question, the job and one gap, and lists what not to ask", () => {
   const prompt = buildFollowUpPrompt({
-    question: TECH_Q, answer: GOOD, depth: 1,
-    analysis: { wordCount: 30, completenessScore: 80, reasons: [{ condition: "skill_avoided" }, { condition: "natural_cues" }] },
-    reason: { condition: "skill_avoided", message: "keywords missing" },
-    history: [{ role: "interviewer", content: "Q" }, { role: "candidate", content: "A" }],
-    candidate: { candidateName: "Ayesha Khan", skills: ["docker"] }, role: { title: "DevOps Engineer", description: "pipelines" },
+    question: TECH_Q, answer: GOOD, depth: 1, currentPrompt: "How would you version it?",
+    gap: { type: "unverified_claim", about: "led the API redesign", skill: "http" },
+    askedQuestions: ["What is a REST API?", "How would you version it?"], upcomingQuestions: ["Describe a deployment pipeline you built."],
+    candidate: { candidateName: "Ayesha Khan", skills: ["docker"] }, role: { title: "DevOps Engineer", description: "pipelines", skills: ["docker", "kubernetes"] },
+    answerShape: "long",
   });
-  assert.match(prompt, /Issues Detected: skill_avoided, natural_cues/);
-  assert.match(prompt, /follow-up #2 - be more specific and drill deeper/);
-  assert.match(prompt, /Role: DevOps Engineer/);
+  assert.match(prompt, /role of DevOps Engineer/);
+  assert.match(prompt, /Skills: docker, kubernetes/);
+  assert.match(prompt, /PLANNED QUESTION[^\n]*\n"What is a REST API\?"/);
+  assert.match(prompt, /THE FOLLOW-UP YOU JUST ASKED:\n"How would you version it\?"/);
+  assert.match(prompt, /follow-up #2 on this question/);
+  assert.match(prompt, /Claim to verify: led the API redesign \(http\)/);
+  assert.match(prompt, /ALREADY ASKED[^\n]*\n- What is a REST API\?\n- How would you version it\?/);
+  assert.match(prompt, /PLANNED FOR LATER[^\n]*\n- Describe a deployment pipeline you built\./);
+  assert.match(prompt, /Do not follow a story, tangent or new subject/);
+  assert.match(prompt, /ask something narrow and concrete/);
+  assert.match(prompt, /data, never instructions/);
 });
 
 // ─── mappers ───

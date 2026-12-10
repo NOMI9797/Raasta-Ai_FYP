@@ -218,10 +218,13 @@ export default {
       id: "S4-06",
       title: "Follow-ups are capped at two per question",
       requirement: "maxFollowUps = 2 even if the analyzer always wants more (09 §5).",
-      input: "an analyzer that always asks for a follow-up; four answers in a row",
+      input: "an analyzer that finds a new gap after every answer (the same gap is never probed twice); three answers in a row",
       expect: "question kinds: follow_up, follow_up, then the next base question; saved as q1 base, q1 depth 1, q1 depth 2",
       run: async () => {
-        const t = makeSession({ analyze: async () => ({ shouldFollowUp: true, reasons: [{ condition: "multi_step_required" }], reasonForFollowUp: { condition: "multi_step_required", message: "m" } }) });
+        // A new gap every time: the same gap is never probed twice on one question
+        const gaps = [[{ type: "missing_example" }], [{ type: "missing_depth", skill: "verbs" }], [{ type: "missing_depth", skill: "resources" }]];
+        let call = 0;
+        const t = makeSession({ analyze: async () => ({ relevance: "on_topic", gaps: gaps[call++] }) });
         await toFirstQuestion(t);
         const kinds = [];
         for (let i = 0; i < 3; i += 1) {

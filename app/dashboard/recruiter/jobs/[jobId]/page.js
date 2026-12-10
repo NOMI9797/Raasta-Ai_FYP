@@ -16,6 +16,7 @@ import { HIRING_PAUSED_NOTE, HIRING_STOP, JobAgentLaunch } from "@/components/hi
 import JobOverview, { ApplyLink } from "@/components/hiring/JobOverview";
 import JobActivity from "@/components/hiring/JobActivity";
 import JobCandidates from "@/components/hiring/JobCandidates";
+import TalentRediscovery from "@/components/hiring/TalentRediscovery";
 import InterviewQuestionsEditor from "@/components/hiring/InterviewQuestionsEditor";
 import InterviewsTable from "@/components/hiring/InterviewsTable";
 import HiringDecisions from "@/components/hiring/HiringDecisions";
@@ -28,7 +29,7 @@ import { JOBS_PATH, JOB_STEPS, JOB_TABS, getJobTab } from "@/libs/hiring/job-tab
 
 // Shows made-up candidates in every step (Screening, Shortlist, Interviews, Decisions, Board) to preview the layout.
 // Changes made to them stay on the screen. Set to false to show the job's real candidates again.
-const SAMPLE_JOB_CANDIDATES_ON = true;
+const SAMPLE_JOB_CANDIDATES_ON = false;
 const SAMPLE_CANDIDATES = SAMPLE_JOB_CANDIDATES_ON ? SAMPLE_JOB_CANDIDATES : null;
 
 function SampleNote() {
@@ -85,14 +86,17 @@ function StepBody({ tab, job, onJobChanged, refreshKey }) {
       );
     case "screening":
       return (
-        <JobCandidates
-          jobId={job.id}
-          stages={["applied"]}
-          actions={["screen"]}
-          refreshKey={refreshKey}
-          sample={sample}
-          emptyText="No applications yet. Publish the post or share the apply link."
-        />
+        <div className="space-y-5">
+          <TalentRediscovery jobId={job.id} sample={sample} />
+          <JobCandidates
+            jobId={job.id}
+            stages={["applied"]}
+            actions={["screen"]}
+            refreshKey={refreshKey}
+            sample={sample}
+            emptyText="No applications yet. Publish the post or share the apply link."
+          />
+        </div>
       );
     case "shortlist":
       return (
@@ -208,7 +212,7 @@ function JobHeader({ summary, activeTab, onSelect, onAgentChanged, onLaunchAgent
         <AgentSwitch agent={summary.agent} onChanged={onAgentChanged} onLaunch={onLaunchAgent} onReview={() => onSelect("overview")} stop={HIRING_STOP} />
       </header>
 
-      <JobFunnel stages={summary.funnel} activeTab={activeTab} onSelect={onSelect} />
+      <JobFunnel stages={summary.funnel} activeTab={activeTab} onSelect={onSelect} label="Hiring funnel" />
     </div>
   );
 }

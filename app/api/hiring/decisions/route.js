@@ -35,7 +35,9 @@ export const GET = withAuth(async (request, { user }) => {
       .from(candidates)
       .innerJoin(jobs, eq(jobs.id, candidates.jobId))
       // The interview the evaluation was computed from
-      .leftJoin(interviews, sql`${interviews.id}::text = ${candidates.finalAnalysis}->>'interviewId'`)
+      // Compared as uuid, not text, so the interviews primary key index is used (anything not shaped like a
+      // uuid joins nothing instead of failing the cast)
+      .leftJoin(interviews, sql`${interviews.id} = case when ${candidates.finalAnalysis}->>'interviewId' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then (${candidates.finalAnalysis}->>'interviewId')::uuid end`)
       .where(and(...conditions))
       .orderBy(sql`${candidates.finalScore} desc nulls last`, desc(candidates.updatedAt));
 

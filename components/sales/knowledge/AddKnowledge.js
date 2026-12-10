@@ -4,6 +4,11 @@ import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { FileUp, Globe, Loader2, PenLine, Plus } from "lucide-react";
 import { KB_CATEGORIES } from "@/libs/sales/knowledge/categories";
+import { CONTROL, CONTROL_ON, SELECT } from "@/components/ui/dashboard";
+
+const FIELD =
+  "w-full rounded-lg border border-base-300 bg-base-100 px-3 text-sm outline-none transition-colors placeholder:text-base-content/40 focus:border-primary/50 [[data-theme=reachly-dark]_&]:bg-base-200";
+const LABEL = "mb-1.5 block text-xs font-semibold text-base-content/60";
 
 const TABS = [
   { key: "note", label: "Write", icon: PenLine },
@@ -70,52 +75,60 @@ export default function AddKnowledge({ onAdded, bare = false, defaultCategory })
   const ready = tab === "note" ? title.trim() && content.trim().length >= 20 : tab === "file" ? Boolean(file) : url.trim();
 
   return (
-    <form onSubmit={submit} className={bare ? "space-y-4" : "rounded-xl border border-base-300 bg-base-100 p-4 space-y-3"}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {bare ? <p className="text-sm text-base-content/60">How do you want to add it?</p> : <h2 className="font-semibold flex items-center gap-2"><Plus className="h-4 w-4" /> Add information</h2>}
-        <div role="tablist" className="tabs tabs-boxed tabs-sm">
+    <form onSubmit={submit} className={bare ? "space-y-5" : "space-y-4 rounded-2xl border border-base-300 bg-base-100 p-5 [[data-theme=reachly-dark]_&]:bg-base-200"}>
+      <div className="space-y-2">
+        {bare ? <p className="text-sm font-semibold text-base-content/70">How do you want to add it?</p> : <h2 className="flex items-center gap-2 font-bold tracking-tight"><Plus className="h-4 w-4" /> Add information</h2>}
+        <div role="tablist" aria-label="How to add it" className="grid grid-cols-3 gap-1 rounded-xl border border-base-300 bg-base-200/60 p-1 [[data-theme=reachly-dark]_&]:bg-base-300/30">
           {TABS.map((t) => (
-            <button key={t.key} type="button" role="tab" className={`tab gap-1 ${tab === t.key ? "tab-active" : ""}`} onClick={() => setTab(t.key)}>
-              <t.icon className="h-3.5 w-3.5" /> {t.label}
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.key}
+              className={`inline-flex h-9 items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors ${tab === t.key ? "bg-base-100 text-primary shadow-sm [[data-theme=reachly-dark]_&]:bg-base-200" : "text-base-content/60 hover:text-base-content"}`}
+              onClick={() => setTab(t.key)}
+            >
+              <t.icon className="h-4 w-4" /> {t.label}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="form-control">
-          <span className="label-text text-xs mb-1">Category</span>
-          <select className="select select-bordered select-sm" value={category} onChange={(e) => setCategory(e.target.value)}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block">
+          <span className={LABEL}>Category</span>
+          <select className={`${SELECT} w-full`} value={category} onChange={(e) => setCategory(e.target.value)}>
             {KB_CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
           </select>
-          {hint && <span className="text-xs text-base-content/50 mt-1">{hint}</span>}
+          {hint && <span className="mt-1.5 block text-xs text-base-content/55">{hint}</span>}
         </label>
-        <label className="form-control">
-          <span className="label-text text-xs mb-1">Title{tab !== "note" && " (optional)"}</span>
-          <input className="input input-bordered input-sm" placeholder={tab === "note" ? "e.g. Mobile app pricing" : "Taken from the file or page if empty"} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <label className="block">
+          <span className={LABEL}>Title{tab !== "note" && " (optional)"}</span>
+          <input className={`${FIELD} h-9`} placeholder={tab === "note" ? "e.g. Mobile app pricing" : "Taken from the file or page if empty"} value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
       </div>
 
       {tab === "note" && (
         <textarea
-          className={`textarea textarea-bordered w-full text-sm ${bare ? "min-h-[16rem]" : "min-h-[9rem]"}`}
+          aria-label="Content"
+          className={`${FIELD} resize-y py-3 leading-relaxed ${bare ? "min-h-[16rem]" : "min-h-[9rem]"}`}
           placeholder={"Write it the way you'd explain it to a client. Headings on their own line help, e.g.\n\n## Mobile apps\nWe build iOS and Android apps with Flutter. A typical app takes 8-14 weeks..."}
           value={content}
           onChange={(e) => setContent(e.target.value)}
         />
       )}
       {tab === "file" && (
-        <input ref={fileRef} type="file" accept=".pdf,.docx,.txt,.md" className="file-input file-input-bordered file-input-sm w-full" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+        <input ref={fileRef} type="file" aria-label="File" accept=".pdf,.docx,.txt,.md" className="block w-full cursor-pointer rounded-xl border border-dashed border-base-300 bg-base-200/40 p-4 text-sm text-base-content/70 file:mr-4 file:cursor-pointer file:rounded-lg file:border-0 file:bg-primary/[0.08] file:px-3.5 file:py-2 file:text-sm file:font-semibold file:text-primary hover:border-primary/40 [[data-theme=reachly-dark]_&]:bg-base-300/20" onChange={(e) => setFile(e.target.files?.[0] || null)} />
       )}
       {tab === "web" && (
-        <input className="input input-bordered input-sm w-full" placeholder="https://yourcompany.com/services" value={url} onChange={(e) => setUrl(e.target.value)} />
+        <input aria-label="Web page address" className={`${FIELD} h-9`} placeholder="https://yourcompany.com/services" value={url} onChange={(e) => setUrl(e.target.value)} />
       )}
 
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-base-content/50">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-base-300 pt-4">
+        <p className="text-xs text-base-content/60">
           {tab === "file" ? "PDF, DOCX, TXT or Markdown, up to 10 MB." : tab === "web" ? "One public page; its text is copied in, so add it again if the page changes." : "The agent only tells clients what is written here."}
         </p>
-        <button type="submit" className="btn btn-primary btn-sm gap-1" disabled={busy || !ready}>
+        <button type="submit" className={`${CONTROL} ${CONTROL_ON} disabled:opacity-50`} disabled={busy || !ready}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} {busy ? "Reading and indexing…" : "Add"}
         </button>
       </div>

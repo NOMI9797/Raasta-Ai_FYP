@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { Award, BadgeCheck, CheckCircle2, Eye, Loader2, Mail, Radio, Send, Star, XCircle } from "lucide-react";
 import { CANDIDATE_STATUS, STATUS_META } from "@/libs/hiring/statuses";
 import { useServiceGuard } from "@/components/system/useServiceGuard";
+import { inviteToast } from "./InterviewInviteSection";
 import { NEEDS_REVIEW } from "@/libs/hiring/final-evaluator"; // only imports statuses.js, so safe in the browser
 
 const PRE_SHORTLIST = [CANDIDATE_STATUS.NEW, CANDIDATE_STATUS.SCREENED, CANDIDATE_STATUS.REVIEWED];
@@ -30,7 +31,7 @@ export default function CandidateActions({ candidate, onStatusChange, onChanged 
       const res = await request();
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Request failed");
-      toast.success(data.skipped ? "An invite is already active" : success);
+      inviteToast(data, success);
       await onChanged?.();
     } catch (err) {
       toast.error(err.message);

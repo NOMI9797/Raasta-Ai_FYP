@@ -7,6 +7,8 @@ doesn't block /tts.
 """
 import logging
 import secrets
+import threading
+from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, status
 from fastapi.responses import JSONResponse
@@ -19,7 +21,15 @@ from routers import emotion, face, gaze, media, tts, voice
 
 log = logging.getLogger("ai-engine")
 
-app = FastAPI(title="Raasta-AI AI Engine", version="0.2.0")
+@asynccontextmanager
+async def lifespan(_app):
+    # Preload the analysis models in the background (see _preload below); /health answers at once
+    if config.PRELOAD_MODELS:
+        threading.Thread(target=_preload, args=(config.PRELOAD_MODELS,), name="preload-models", daemon=True).start()
+    yield
+
+
+app = FastAPI(title="Raasta-AI AI Engine", version="0.2.0", lifespan=lifespan)
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -79,3 +89,21 @@ for name, module in ROUTERS.items():
         protected.include_router(module.router)
 
 app.include_router(protected)
+
+# ─── Preload: load the analysis models in the background once the server is up ───
+# Loading (and on first run downloading) the speech-emotion model took longer than a whole
+# analysis; without this the first interview after a restart paid for it. /health answers at once.
+PRELOADERS = {"emotion": models.get_emotion}
+
+
+def _preload(names: list[str]) -> None:
+    for name in names:
+        loader = PRELOADERS.get(name)
+        if loader is None or (config.ENABLED_ROUTERS and name not in config.ENABLED_ROUTERS):
+            continue
+        try:
+            loader()
+            log.info("Preloaded the %s model", name)
+        except Exception as exc:  # the request that needs it reports the error
+            log.warning("Could not preload the %s model: %s", name, exc)
+

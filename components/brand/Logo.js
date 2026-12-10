@@ -26,17 +26,17 @@ export function LogoMark({ size = 32, className = "" }) {
   );
 }
 
-// Mark plus the word mark. `tagline` adds a small line under the name.
-export default function Logo({ size = 32, showName = true, tagline = null, className = "", nameClassName = "" }) {
+// Mark plus the word mark. `tagline` adds a small line under the name; `onDark` for a dark background (the sidebar).
+export default function Logo({ size = 32, showName = true, tagline = null, className = "", nameClassName = "", onDark = false }) {
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
       <LogoMark size={size} />
       {showName && (
         <span className="flex flex-col leading-tight">
-          <span className={`font-bold tracking-tight text-base-content ${nameClassName || "text-lg"}`}>
-            Raasta <span className="text-primary">AI</span>
+          <span className={`font-bold tracking-tight ${onDark ? "text-white" : "text-base-content"} ${nameClassName || "text-lg"}`}>
+            Raasta <span className={onDark ? "text-indigo-300" : "text-primary"}>AI</span>
           </span>
-          {tagline && <span className="text-[11px] font-medium text-base-content/60">{tagline}</span>}
+          {tagline && <span className={`text-[11px] font-medium ${onDark ? "text-white/60" : "text-base-content/60"}`}>{tagline}</span>}
         </span>
       )}
     </span>

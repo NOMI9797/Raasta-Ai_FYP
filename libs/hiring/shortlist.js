@@ -67,6 +67,9 @@ export async function applyShortlist(
         eq(candidates.jobId, jobId),
         inArray(candidates.status, SHORTLIST_POOL_STATUSES),
         isNotNull(candidates.fitScore),
+        // An unreadable resume scores 0 without being judged: it stays screened for the recruiter to read
+        // (the agent's policy does the same), instead of being marked not shortlisted
+        sql`coalesce(${candidates.fitAnalysis}->>'manualReview', 'false') <> 'true'`,
       ));
 
     const [{ count }] = await tx

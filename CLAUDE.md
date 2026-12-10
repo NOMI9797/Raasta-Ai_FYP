@@ -40,7 +40,8 @@ npm run check:branding # fails if the legacy source name appears anywhere
 npm run mail:check     # which Mailgun settings are present (never the key); add an address to send a test email
 npm run demo:tests     # demo test script: stages 1-5 offline in ~5 s; add -- --db (real Postgres, cleans up) or -- --live (real LLM) (docs/ai-hiring/22-demo-test-cases.md)
 npm run demo:mutations # breaks the code on purpose in a temp copy and checks the demo cases notice
-npm run sync:mediapipe # once: puts the camera-tracking runtime and face model under public/mediapipe/ (git-ignored)
+npm run storage:copy   # copies local storage (.storage) to the S3/R2/B2 bucket in S3_*; run before switching STORAGE_DRIVER=s3
+npm run sync:mediapipe # once: puts the camera-tracking runtime and face model under public/mediapipe/ (git-ignored); the web server also does it at startup when the model is on the machine
 ```
 
 ## Conventions (follow existing code)
@@ -96,6 +97,8 @@ npm run sync:mediapipe # once: puts the camera-tracking runtime and face model u
 | New: speed (fast production mode, dev warm-up) | `scripts/serve.js`, `libs/system/dev-warmup.js`, `next.config.js` |
 | New: candidate interview room (incl. in-browser camera tracking: `lib/behavior-{tracker,features}.js`) | `app/interview/[token]/` |
 | New: recruiter Behaviour tab | `app/dashboard/recruiter/interviews/[interviewId]/components/BehaviorTab.js` |
+| Talent Rediscovery (past applicants from the owner's other jobs who fit this job; card in the Screening step) | `libs/hiring/talent-pool.js`, `app/api/hiring/jobs/[jobId]/talent-pool/`, `components/hiring/TalentRediscovery.js` (docs/ai-hiring/24) |
+| Public apply guards (per-address limit, `?src=` source, field caps) | `libs/hiring/apply-guard.js` |
 | Demo test script (hiring pipeline, 7 stages; expected values are hand-derived, see the doc before changing a case) | `tests/demo/`, `docs/ai-hiring/22-demo-test-cases.md` |
 | Design system (brand colours in the DaisyUI themes, logo, one nav config, shared page header, calm alerts/badges) | `tailwind.config.js`, `app/globals.css`, `components/brand/Logo.js`, `components/layout/{nav,Sidebar,TopBar,DashboardShell}.js`, `components/ui/PageHeader.js`; every dashboard page uses `DashboardShell` |
 | Landing page | `app/page.js`, `components/{Header,Hero,FAQ,CTA,Footer}.js`, `components/landing/` |

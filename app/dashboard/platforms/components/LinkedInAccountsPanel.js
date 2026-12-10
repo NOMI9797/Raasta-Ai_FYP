@@ -3,20 +3,27 @@
 import { useState } from "react";
 import { useDialog } from "@/components/ui/DialogProvider";
 import Image from "next/image";
-import {
-  Plus,
-  Trash2,
-  Eye,
-  EyeOff,
-  Users,
-  X,
-  Shield,
-  TestTube2,
-  Settings,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react";
+import { Eye, EyeOff, Minus, Plus, Settings, Shield, PlugZap, Trash2 } from "lucide-react";
 import { useLinkedInAccounts } from "@/app/dashboard/accounts/hooks";
+import {
+  AccountAvatar,
+  AccountsEmpty,
+  AccountsFrame,
+  AccountsLoading,
+  ActiveSwitch,
+  BTN,
+  CONTROL_OFF,
+  CONTROL_ON,
+  Dialog,
+  FIELD,
+  ICON_BTN,
+  ICON_BTN_DANGER,
+  LABEL,
+  Note,
+  PanelToast,
+  ScreenshotViewer,
+  UsageBar,
+} from "@/app/dashboard/accounts/components/AccountsFrame";
 
 export default function LinkedInAccountsPanel() {
   const { confirm } = useDialog();
@@ -131,313 +138,140 @@ export default function LinkedInAccountsPanel() {
     }
   };
 
+  const ROW = "grid grid-cols-1 items-center gap-3 px-5 py-3.5 md:grid-cols-[minmax(0,1.6fr)_8rem_minmax(0,1.2fr)_5rem] md:gap-6";
+
   return (
     <div>
-      <div className="mb-4">
-        <button className="btn btn-primary btn-sm gap-2" onClick={() => setShowModal(true)}>
-          <Plus className="h-4 w-4" /> Add LinkedIn account
-        </button>
-      </div>
-
-      <div className="card bg-base-100 border border-base-300 overflow-hidden">
-        <div className="bg-base-200 px-6 py-3 border-b border-base-300">
-          <div className="grid grid-cols-12 gap-4 items-center text-xs font-medium text-base-content/70 uppercase tracking-wider">
-            <div className="col-span-4">Account</div>
-            <div className="col-span-2">Active</div>
-            <div className="col-span-3">Daily Invites</div>
-            <div className="col-span-3 text-right">Actions</div>
-          </div>
-        </div>
-
-        <div className="divide-y divide-base-300">
-          {loading ? (
-            <div className="py-12 text-center">
-              <div className="loading loading-spinner loading-lg text-primary" />
-              <p className="mt-3 text-base-content/60">Loading LinkedIn accounts…</p>
+      <AccountsFrame
+        platform="linkedin"
+        title="LinkedIn accounts"
+        count={loading ? undefined : accounts.length}
+        onAdd={() => setShowModal(true)}
+        addLabel="Add LinkedIn account"
+      >
+        {loading ? (
+          <AccountsLoading text="Loading LinkedIn accounts…" />
+        ) : accounts.length === 0 ? (
+          <AccountsEmpty title="No LinkedIn accounts connected yet" onAdd={() => setShowModal(true)} addLabel="Connect first account" />
+        ) : (
+          <>
+            <div className={`${ROW} hidden border-b border-base-300 bg-base-200/30 !py-2.5 text-xs font-bold text-base-content/70 md:grid [[data-theme=reachly-dark]_&]:bg-base-300/10`}>
+              <span>Account</span>
+              <span>Status</span>
+              <span>Invites today</span>
+              <span className="text-right">Actions</span>
             </div>
-          ) : accounts.length === 0 ? (
-            <div className="py-12 text-center">
-              <div className="w-14 h-14 bg-base-200 rounded-full flex items-center justify-center mx-auto mb-3">
-                <Users className="h-7 w-7 text-base-content/40" />
-              </div>
-              <p className="text-base-content/60 mb-3">No LinkedIn accounts connected yet</p>
-              <button className="btn btn-primary btn-sm gap-2" onClick={() => setShowModal(true)}>
-                <Plus className="h-4 w-4" /> Connect first account
-              </button>
-            </div>
-          ) : (
-            accounts.map((account) => (
-              <div key={account.id} className="px-6 py-4 hover:bg-base-50">
-                <div className="grid grid-cols-12 gap-4 items-center">
-                  <div className="col-span-4">
-                    <div className="flex items-center gap-3">
-                      {account.profileImageUrl ? (
-                        <Image
-                          src={account.profileImageUrl}
-                          alt={account.name}
-                          width={40}
-                          height={40}
-                          className="w-10 h-10 rounded-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-full flex items-center justify-center">
-                          <span className="text-white font-medium text-sm">
-                            {account.name?.split(" ").map((n) => n[0]).join("") ?? "?"}
-                          </span>
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <div className="font-medium truncate">{account.name}</div>
-                        <div className="text-xs text-base-content/60 truncate">{account.email}</div>
-                      </div>
+            <ul className="divide-y divide-base-300">
+              {accounts.map((account) => (
+                <li key={account.id} className={`${ROW} transition-colors hover:bg-base-200/40 [[data-theme=reachly-dark]_&]:hover:bg-base-300/20`}>
+                  <div className="flex min-w-0 items-center gap-3">
+                    {account.profileImageUrl ? (
+                      <Image src={account.profileImageUrl} alt={account.name} width={36} height={36} className="h-9 w-9 shrink-0 rounded-full object-cover" />
+                    ) : (
+                      <AccountAvatar id="linkedin" text={account.name?.split(" ").map((n) => n[0]).join("") ?? "?"} />
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{account.name}</p>
+                      <p className="truncate text-xs text-base-content/60">{account.email}</p>
                     </div>
                   </div>
-
-                  <div className="col-span-2">
-                    <input
-                      type="checkbox"
-                      className="toggle toggle-primary toggle-sm"
-                      checked={account.isActive || false}
-                      onChange={(e) => handleToggle(account.id, e.target.checked)}
-                    />
-                  </div>
-
-                  <div className="col-span-3">
-                    <div className="text-sm">
-                      <span className="font-medium">{account.dailyInvitesSent || 0}</span>
-                      <span className="text-base-content/60"> / {account.dailyLimit || 30}</span>
-                    </div>
-                    <button
-                      className="btn btn-xs btn-ghost gap-1 mt-1"
-                      onClick={() => openLimitModal(account)}
-                    >
-                      <Settings className="h-3 w-3" /> Configure
+                  <ActiveSwitch checked={account.isActive || false} onChange={(e) => handleToggle(account.id, e.target.checked)} label={`Use ${account.name || account.email}`} />
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1"><UsageBar used={account.dailyInvitesSent || 0} limit={account.dailyLimit || 30} /></div>
+                    <button className={ICON_BTN} onClick={() => openLimitModal(account)} title="Daily limit" aria-label="Configure the daily limit">
+                      <Settings className="h-3.5 w-3.5" />
                     </button>
                   </div>
-
-                  <div className="col-span-3 flex justify-end gap-1">
+                  <div className="flex justify-end gap-1.5">
                     {account.isActive && (
-                      <button
-                        className="btn btn-ghost btn-xs btn-circle"
-                        onClick={() => handleTest(account.id)}
-                        disabled={isTesting}
-                        title="Test session"
-                      >
-                        {isTesting ? (
-                          <div className="loading loading-spinner loading-xs" />
-                        ) : (
-                          <TestTube2 className="h-4 w-4" />
-                        )}
+                      <button className={ICON_BTN} onClick={() => handleTest(account.id)} disabled={isTesting} title="Test session" aria-label="Test session">
+                        {isTesting ? <span className="loading loading-spinner loading-xs" /> : <PlugZap className="h-3.5 w-3.5" />}
                       </button>
                     )}
-                    <button
-                      className="btn btn-ghost btn-xs btn-circle text-error"
-                      onClick={() => handleDelete(account.id)}
-                      title="Disconnect"
-                    >
-                      <Trash2 className="h-4 w-4" />
+                    <button className={ICON_BTN_DANGER} onClick={() => handleDelete(account.id)} title="Disconnect" aria-label="Disconnect">
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </AccountsFrame>
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-base-100 rounded-2xl shadow-2xl w-full max-w-md">
-            <div className="flex items-center justify-between p-5 border-b border-base-300">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 bg-blue-600 rounded flex items-center justify-center">
-                  <span className="text-white text-xs font-bold">in</span>
-                </div>
-                <h3 className="font-semibold">Connect LinkedIn account</h3>
-              </div>
-              <button
-                className="btn btn-sm btn-ghost btn-circle"
-                onClick={() => setShowModal(false)}
-                disabled={isConnecting}
-              >
-                <X className="h-4 w-4" />
+        <Dialog
+          platform="linkedin"
+          title="Connect LinkedIn account"
+          onClose={() => setShowModal(false)}
+          closeDisabled={isConnecting}
+          footer={
+            <>
+              <button className={`${BTN} ${CONTROL_OFF}`} onClick={() => setShowModal(false)} disabled={isConnecting}>Cancel</button>
+              <button className={`${BTN} ${CONTROL_ON}`} onClick={handleConnect} disabled={isConnecting}>
+                {isConnecting ? <span className="loading loading-spinner loading-xs" /> : "Connect"}
+              </button>
+            </>
+          }
+        >
+          <div>
+            <label className={LABEL} htmlFor="li-email">Email</label>
+            <input id="li-email" type="email" value={credentials.email} onChange={(e) => setCredentials((p) => ({ ...p, email: e.target.value }))} className={FIELD} disabled={isConnecting} />
+          </div>
+          <div>
+            <label className={LABEL} htmlFor="li-password">Password</label>
+            <div className="relative">
+              <input id="li-password" type={showPassword ? "text" : "password"} value={credentials.password} onChange={(e) => setCredentials((p) => ({ ...p, password: e.target.value }))} className={`${FIELD} pr-10`} disabled={isConnecting} />
+              <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/50 hover:text-base-content" onClick={() => setShowPassword((s) => !s)} aria-label={showPassword ? "Hide password" : "Show password"}>
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-            <div className="p-5 space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Email</label>
-                <input
-                  type="email"
-                  value={credentials.email}
-                  onChange={(e) => setCredentials((p) => ({ ...p, email: e.target.value }))}
-                  className="input input-bordered w-full"
-                  disabled={isConnecting}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Password</label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    value={credentials.password}
-                    onChange={(e) => setCredentials((p) => ({ ...p, password: e.target.value }))}
-                    className="input input-bordered w-full pr-10"
-                    disabled={isConnecting}
-                  />
-                  <button
-                    type="button"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/50"
-                    onClick={() => setShowPassword((s) => !s)}
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-              <div className="bg-success/10 border border-success/20 rounded-lg p-3 flex items-start gap-2">
-                <Shield className="h-4 w-4 text-success mt-0.5 shrink-0" />
-                <p className="text-xs text-success/80">
-                  We login automatically in a headless browser and only store the session cookies.
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  className="btn btn-ghost flex-1"
-                  onClick={() => setShowModal(false)}
-                  disabled={isConnecting}
-                >
-                  Cancel
-                </button>
-                <button
-                  className="btn btn-primary flex-1"
-                  onClick={handleConnect}
-                  disabled={isConnecting}
-                >
-                  {isConnecting ? (
-                    <span className="loading loading-spinner loading-xs" />
-                  ) : (
-                    "Connect"
-                  )}
-                </button>
-              </div>
-            </div>
           </div>
-        </div>
+          <Note icon={Shield}>We login automatically in a headless browser and only store the session cookies.</Note>
+        </Dialog>
       )}
 
       {showLimitModal && accountForLimit && (
-        <div className="modal modal-open">
-          <div className="modal-box max-w-sm">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold">Configure Daily Limit</h3>
-              <button
-                className="btn btn-sm btn-circle btn-ghost"
-                onClick={() => setShowLimitModal(false)}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <p className="text-sm text-base-content/70 mb-3">{accountForLimit.email}</p>
-            <div className="flex items-center gap-3 mb-3">
-              <button
-                className="btn btn-circle btn-outline btn-sm"
-                onClick={() => setTempLimit((v) => Math.max(1, v - 1))}
-                disabled={isUpdatingLimit}
-              >
-                -
-              </button>
-              <input
-                type="number"
-                min="1"
-                max="30"
-                value={tempLimit}
-                onChange={(e) =>
-                  setTempLimit(Math.max(1, Math.min(30, parseInt(e.target.value) || 1)))
-                }
-                className="input input-bordered w-full text-center text-xl font-bold"
-                disabled={isUpdatingLimit}
-              />
-              <button
-                className="btn btn-circle btn-outline btn-sm"
-                onClick={() => setTempLimit((v) => Math.min(30, v + 1))}
-                disabled={isUpdatingLimit}
-              >
-                +
-              </button>
-            </div>
-            <p className="text-xs text-base-content/60 mb-4">
-              LinkedIn recommends max 30 invites per day.
-            </p>
-            <div className="modal-action">
-              <button className="btn btn-ghost" onClick={() => setShowLimitModal(false)} disabled={isUpdatingLimit}>
-                Cancel
-              </button>
-              <button className="btn btn-primary" onClick={saveLimit} disabled={isUpdatingLimit}>
+        <Dialog
+          title="Daily invite limit"
+          subtitle={accountForLimit.email}
+          onClose={() => setShowLimitModal(false)}
+          footer={
+            <>
+              <button className={`${BTN} ${CONTROL_OFF}`} onClick={() => setShowLimitModal(false)} disabled={isUpdatingLimit}>Cancel</button>
+              <button className={`${BTN} ${CONTROL_ON}`} onClick={saveLimit} disabled={isUpdatingLimit}>
                 {isUpdatingLimit ? <span className="loading loading-spinner loading-xs" /> : "Save"}
               </button>
-            </div>
+            </>
+          }
+        >
+          <div className="flex items-center gap-3">
+            <button className={`${ICON_BTN} h-10 w-10`} onClick={() => setTempLimit((v) => Math.max(1, v - 1))} disabled={isUpdatingLimit} aria-label="One fewer">
+              <Minus className="h-4 w-4" />
+            </button>
+            <input
+              type="number"
+              min="1"
+              max="30"
+              value={tempLimit}
+              onChange={(e) => setTempLimit(Math.max(1, Math.min(30, parseInt(e.target.value) || 1)))}
+              className={`${FIELD} h-12 text-center text-xl font-bold tabular-nums`}
+              disabled={isUpdatingLimit}
+              aria-label="Invites per day"
+            />
+            <button className={`${ICON_BTN} h-10 w-10`} onClick={() => setTempLimit((v) => Math.min(30, v + 1))} disabled={isUpdatingLimit} aria-label="One more">
+              <Plus className="h-4 w-4" />
+            </button>
           </div>
-        </div>
+          <p className="text-xs text-base-content/60">LinkedIn recommends max 30 invites per day.</p>
+        </Dialog>
       )}
 
       {showDebugModal && debugScreenshots.length > 0 && (
-        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
-          <div className="bg-base-100 rounded-xl shadow-2xl w-full max-w-3xl flex flex-col gap-3 p-5">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold">
-                Debug Screenshots ({debugIdx + 1} / {debugScreenshots.length})
-              </h3>
-              <button
-                className="btn btn-sm btn-circle btn-ghost"
-                onClick={() => setShowDebugModal(false)}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <p className="text-sm text-base-content/70">{debugScreenshots[debugIdx]?.label}</p>
-            <div className="rounded-lg overflow-hidden border border-base-300 bg-base-200 min-h-[300px] flex items-center justify-center">
-              {debugScreenshots[debugIdx]?.dataUri ? (
-                <img
-                  src={debugScreenshots[debugIdx].dataUri}
-                  alt={debugScreenshots[debugIdx].label}
-                  className="w-full object-contain"
-                />
-              ) : (
-                <p className="text-base-content/50">No screenshot</p>
-              )}
-            </div>
-            <div className="flex items-center justify-between">
-              <button
-                className="btn btn-sm btn-outline gap-1"
-                disabled={debugIdx === 0}
-                onClick={() => setDebugIdx((i) => i - 1)}
-              >
-                <ChevronLeft className="h-4 w-4" /> Prev
-              </button>
-              <button
-                className="btn btn-sm btn-outline gap-1"
-                disabled={debugIdx === debugScreenshots.length - 1}
-                onClick={() => setDebugIdx((i) => i + 1)}
-              >
-                Next <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        </div>
+        <ScreenshotViewer title="Debug Screenshots" shots={debugScreenshots} index={debugIdx} setIndex={setDebugIdx} onClose={() => setShowDebugModal(false)} />
       )}
 
-      {toast.show && (
-        <div className="fixed top-4 right-4 z-50">
-          <div className={`alert ${toast.type === "error" ? "alert-error" : "alert-success"} shadow-lg`}>
-            <span>{toast.message}</span>
-            <button
-              className="btn btn-sm btn-circle btn-ghost"
-              onClick={() => setToast({ show: false, message: "", type: "success" })}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
+      <PanelToast toast={toast} onClose={() => setToast({ show: false, message: "", type: "success" })} />
     </div>
   );
 }

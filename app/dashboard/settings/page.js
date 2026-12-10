@@ -22,10 +22,12 @@ import {
   Check,
   Eye,
   EyeOff,
-  Settings,
+  ArrowRight,
+  Info,
 } from "lucide-react";
 import DashboardShell from "@/components/layout/DashboardShell";
-import PageHeader from "@/components/ui/PageHeader";
+import { CONTROL, CONTROL_OFF, CONTROL_ON } from "@/components/ui/dashboard";
+import { Panel } from "@/app/dashboard/analytics/components/parts";
 import { DARK_THEME, LIGHT_THEME, getTheme, onThemeChange, setTheme } from "@/components/layout/theme";
 import { getPresentation, onPresentationChange, setPresentation } from "@/components/layout/presentation";
 import { markNotificationsRead, metaFor, notificationKeys, timeAgo, useNow } from "@/components/layout/notification-utils";
@@ -50,19 +52,23 @@ const THEMES = [
   { id: DARK_THEME, label: "Dark", icon: Moon },
 ];
 
-function Section({ id, icon: Icon, title, description, children }) {
+// Shared styles, the same as the other dashboard pages
+const FIELD =
+  "h-9 w-full rounded-lg border border-base-300 bg-base-100 px-3 text-sm outline-none transition-colors placeholder:text-base-content/40 focus:border-primary/50 disabled:cursor-not-allowed disabled:bg-base-200/60 disabled:text-base-content/60 [[data-theme=reachly-dark]_&]:bg-base-200 [[data-theme=reachly-dark]_&]:disabled:bg-base-300/40";
+const LABEL = "mb-1.5 block text-xs font-semibold text-base-content/60";
+const HINT = "mt-1 block text-[11px] text-base-content/50";
+const PILL = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold";
+const BTN = `${CONTROL} h-8 px-3 text-xs disabled:opacity-50`;
+const FOOTER = "flex flex-wrap items-center justify-end gap-2 border-t border-base-300 bg-base-200/30 px-5 py-3 [[data-theme=reachly-dark]_&]:bg-base-300/10";
+const Spinner = () => <span className="loading loading-spinner loading-xs" />;
+
+// A settings block: a panel with a tinted header strip (no description under the title)
+function Section({ id, icon, title, action, children, footer }) {
   return (
-    <section id={id} className="card bg-base-100 border border-base-300 scroll-mt-6">
-      <div className="card-body p-5 gap-4">
-        <div>
-          <h2 className="card-title text-base flex items-center gap-2">
-            <Icon className="h-4 w-4 text-primary" /> {title}
-          </h2>
-          {description && <p className="text-sm text-base-content/60 mt-1">{description}</p>}
-        </div>
-        {children}
-      </div>
-    </section>
+    <Panel id={id} icon={icon} title={title} action={action} bodyClassName="">
+      {children}
+      {footer && <div className={FOOTER}>{footer}</div>}
+    </Panel>
   );
 }
 
@@ -105,67 +111,47 @@ function ProfileSection({ session, update }) {
   };
 
   return (
-    <Section icon={User} title="Profile" description="How you appear across Raasta-AI.">
-      <form onSubmit={save} className="space-y-4">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center text-lg font-bold shrink-0">
-            {(savedName || session.user?.email || "?").charAt(0).toUpperCase()}
-          </div>
-          <div className="min-w-0">
-            <p className="font-semibold truncate">{savedName || "—"}</p>
-            <p className="text-sm text-base-content/60 truncate">{session.user?.email}</p>
-            <span className={`badge badge-sm mt-1 ${isAdmin ? "badge-warning" : "badge-ghost"}`}>
-              {isAdmin ? "Admin" : "Member"}
-            </span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-x-4 gap-y-2 items-start">
-          <div className="form-control">
-            <label className="label pt-0" htmlFor="settings-name">
-              <span className="label-text font-medium">Full name</span>
-            </label>
-            <input
-              id="settings-name"
-              className="input input-bordered input-sm w-full"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={100}
-              autoComplete="name"
-            />
-          </div>
-          <div className="form-control">
-            <label className="label pt-0" htmlFor="settings-email">
-              <span className="label-text font-medium">Email</span>
-            </label>
-            <input
-              id="settings-email"
-              className="input input-bordered input-sm w-full"
-              value={session.user?.email || ""}
-              disabled
-              aria-describedby="settings-email-hint"
-            />
-            <label className="label">
-              <span id="settings-email-hint" className="label-text-alt text-base-content/60">
-                Contact support to change your sign-in email.
-              </span>
-            </label>
-          </div>
-          {/* Aligned with the inputs (below their labels) on desktop */}
-          <div className="flex justify-end gap-2 md:pt-9">
+    <form onSubmit={save}>
+      <Section
+        icon={User}
+        title="Profile"
+        footer={
+          <>
             {dirty && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setName(savedName)}>
+              <button type="button" className={`${BTN} ${CONTROL_OFF}`} onClick={() => setName(savedName)}>
                 Cancel
               </button>
             )}
-            <button type="submit" className="btn btn-primary btn-sm" disabled={!dirty || saving}>
-              {saving && <span className="loading loading-spinner loading-xs" />}
+            <button type="submit" className={`${BTN} ${CONTROL_ON}`} disabled={!dirty || saving}>
+              {saving && <Spinner />}
               Save profile
             </button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-5 p-5 md:flex-row md:items-start">
+          <div className="flex shrink-0 items-center gap-3 md:flex-col md:items-center md:gap-2 md:pt-1">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xl font-bold text-primary" aria-hidden="true">
+              {(savedName || session.user?.email || "?").charAt(0).toUpperCase()}
+            </div>
+            <span className={`${PILL} ${isAdmin ? "bg-warning/10 text-warning" : "bg-base-200 text-base-content/70 [[data-theme=reachly-dark]_&]:bg-base-300"}`}>
+              {isAdmin ? "Admin" : "Member"}
+            </span>
+          </div>
+          <div className="grid flex-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className={LABEL} htmlFor="settings-name">Full name</label>
+              <input id="settings-name" className={FIELD} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoComplete="name" />
+            </div>
+            <div>
+              <label className={LABEL} htmlFor="settings-email">Email</label>
+              <input id="settings-email" className={FIELD} value={session.user?.email || ""} disabled aria-describedby="settings-email-hint" />
+              <span id="settings-email-hint" className={HINT}>Contact support to change your sign-in email.</span>
+            </div>
           </div>
         </div>
-      </form>
-    </Section>
+      </Section>
+    </form>
   );
 }
 
@@ -204,9 +190,21 @@ function WorkspacesSection({ session, update }) {
     <Section
       icon={Layers}
       title="Workspaces"
-      description="Choose which parts of Raasta-AI appear in your sidebar."
+      footer={
+        <>
+          {dirty && (
+            <button type="button" className={`${BTN} ${CONTROL_OFF}`} onClick={() => setModes(savedModes)}>
+              Cancel
+            </button>
+          )}
+          <button type="button" className={`${BTN} ${CONTROL_ON}`} onClick={save} disabled={!dirty || saving}>
+            {saving && <Spinner />}
+            Save workspaces
+          </button>
+        </>
+      }
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="divide-y divide-base-300">
         {MODES.map(({ id, label, icon: Icon, description }) => {
           const active = modes.includes(id);
           return (
@@ -216,71 +214,41 @@ function WorkspacesSection({ session, update }) {
               role="switch"
               aria-checked={active}
               onClick={() => toggle(id)}
-              className={`p-4 rounded-xl border-2 text-left transition-all flex gap-3 ${
-                active ? "border-primary bg-primary/5" : "border-base-300 hover:border-base-content/30"
-              }`}
+              title={description}
+              className="flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-base-200/50 [[data-theme=reachly-dark]_&]:hover:bg-base-300/20"
             >
-              <span className={`p-2 rounded-lg h-fit ${active ? "bg-primary text-primary-content" : "bg-base-200"}`}>
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${active ? "bg-primary text-primary-content" : "bg-base-200 text-base-content/60 [[data-theme=reachly-dark]_&]:bg-base-300"}`}>
                 <Icon className="h-4 w-4" />
               </span>
-              <span className="flex-1 min-w-0">
-                <span className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">{label}</span>
-                  <input
-                    type="checkbox"
-                    className="toggle toggle-primary toggle-sm pointer-events-none"
-                    checked={active}
-                    readOnly
-                    tabIndex={-1}
-                    aria-hidden="true"
-                  />
-                </span>
-                <span className="block text-xs text-base-content/60 mt-1">{description}</span>
-              </span>
+              <span className="flex-1 text-sm font-semibold">{label}</span>
+              <input type="checkbox" className="toggle toggle-primary toggle-sm pointer-events-none" checked={active} readOnly tabIndex={-1} aria-hidden="true" />
             </button>
           );
         })}
       </div>
       {isAdmin && (
-        <p className="text-xs text-base-content/60">
-          As an admin you can open every workspace; these switches only control your sidebar.
+        <p className="flex items-start gap-2 border-t border-base-300 px-5 py-2.5 text-[11px] text-base-content/55">
+          <Info className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" /> As an admin you can open every workspace; these switches only control your sidebar.
         </p>
       )}
-      <div className="flex justify-end gap-2">
-        {dirty && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setModes(savedModes)}>
-            Cancel
-          </button>
-        )}
-        <button className="btn btn-primary btn-sm" onClick={save} disabled={!dirty || saving}>
-          {saving && <span className="loading loading-spinner loading-xs" />}
-          Save workspaces
-        </button>
-      </div>
     </Section>
   );
 }
 
 function PasswordField({ id, label, value, onChange, autoComplete, show, hint }) {
   return (
-    <div className="form-control">
-      <label className="label pt-0" htmlFor={id}>
-        <span className="label-text font-medium">{label}</span>
-      </label>
+    <div>
+      <label className={LABEL} htmlFor={id}>{label}</label>
       <input
         id={id}
         type={show ? "text" : "password"}
-        className="input input-bordered input-sm w-full"
+        className={FIELD}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         autoComplete={autoComplete}
         aria-describedby={hint ? `${id}-hint` : undefined}
       />
-      {hint && (
-        <label className="label">
-          <span id={`${id}-hint`} className="label-text-alt text-base-content/60">{hint}</span>
-        </label>
-      )}
+      {hint && <span id={`${id}-hint`} className={HINT}>{hint}</span>}
     </div>
   );
 }
@@ -320,61 +288,37 @@ function SecuritySection({ session, update }) {
   };
 
   return (
-    <Section
-      icon={Lock}
-      title={hasPassword ? "Change password" : "Set a password"}
-      description={
-        hasPassword
-          ? "Use at least 8 characters. You'll stay signed in on this device."
-          : "You signed up with Google. Add a password to also sign in with your email."
-      }
-    >
-      <form onSubmit={save} className="space-y-2">
-        <div className={`grid grid-cols-1 sm:grid-cols-2 ${hasPassword ? "lg:grid-cols-3" : ""} gap-x-4 items-start`}>
+    <form onSubmit={save}>
+      <Section
+        icon={Lock}
+        title={hasPassword ? "Password" : "Set a password"}
+        footer={
+          <>
+            <button type="button" className={`${BTN} ${CONTROL_OFF} mr-auto`} onClick={() => setShow((s) => !s)}>
+              {show ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              {show ? "Hide passwords" : "Show passwords"}
+            </button>
+            <button type="submit" className={`${BTN} ${CONTROL_ON}`} disabled={saving || !form.next || !form.confirm || (hasPassword && !form.current)}>
+              {saving && <Spinner />}
+              {hasPassword ? "Change password" : "Set password"}
+            </button>
+          </>
+        }
+      >
+        {!hasPassword && (
+          <p className="flex items-center gap-2 border-b border-info/20 bg-info/[0.06] px-5 py-2.5 text-xs text-base-content/75">
+            <Info className="h-3.5 w-3.5 shrink-0 text-info" aria-hidden="true" /> You signed up with Google. Add a password to also sign in with your email.
+          </p>
+        )}
+        <div className={`grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 ${hasPassword ? "lg:grid-cols-3" : ""}`}>
           {hasPassword && (
-            <PasswordField
-              id="settings-current-password"
-              label="Current password"
-              value={form.current}
-              onChange={set("current")}
-              autoComplete="current-password"
-              show={show}
-            />
+            <PasswordField id="settings-current-password" label="Current password" value={form.current} onChange={set("current")} autoComplete="current-password" show={show} />
           )}
-          <PasswordField
-            id="settings-new-password"
-            label="New password"
-            value={form.next}
-            onChange={set("next")}
-            autoComplete="new-password"
-            show={show}
-            hint="At least 8 characters"
-          />
-          <PasswordField
-            id="settings-confirm-password"
-            label="Confirm new password"
-            value={form.confirm}
-            onChange={set("confirm")}
-            autoComplete="new-password"
-            show={show}
-          />
+          <PasswordField id="settings-new-password" label="New password" value={form.next} onChange={set("next")} autoComplete="new-password" show={show} hint="At least 8 characters" />
+          <PasswordField id="settings-confirm-password" label="Confirm new password" value={form.confirm} onChange={set("confirm")} autoComplete="new-password" show={show} />
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-          <button type="button" className="btn btn-ghost btn-sm gap-1" onClick={() => setShow((s) => !s)}>
-            {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            {show ? "Hide passwords" : "Show passwords"}
-          </button>
-          <button
-            type="submit"
-            className="btn btn-primary btn-sm"
-            disabled={saving || !form.next || !form.confirm || (hasPassword && !form.current)}
-          >
-            {saving && <span className="loading loading-spinner loading-xs" />}
-            {hasPassword ? "Change password" : "Set password"}
-          </button>
-        </div>
-      </form>
-    </Section>
+      </Section>
+    </form>
   );
 }
 
@@ -393,40 +337,34 @@ function AppearanceSection() {
   }, []);
 
   return (
-    <Section icon={Palette} title="Appearance" description="Saved on this device.">
-      <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Theme">
-        {THEMES.map(({ id, label, icon: Icon }) => {
-          const active = theme === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              onClick={() => setTheme(id)}
-              className={`p-3 rounded-xl border-2 flex items-center gap-2 transition-all ${
-                active ? "border-primary bg-primary/5" : "border-base-300 hover:border-base-content/30"
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              <span className="font-medium flex-1 text-left">{label}</span>
-              {active && <Check className="h-4 w-4 text-primary" />}
-            </button>
-          );
-        })}
+    <Section icon={Palette} title="Appearance">
+      <div className="space-y-4 p-5">
+        <div>
+          <p className={LABEL}>Theme</p>
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-base-300 bg-base-200/60 p-1 [[data-theme=reachly-dark]_&]:bg-base-300/30" role="radiogroup" aria-label="Theme">
+            {THEMES.map(({ id, label, icon: Icon }) => {
+              const active = theme === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setTheme(id)}
+                  className={`flex h-8 items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors ${active ? "bg-base-100 text-primary shadow-sm [[data-theme=reachly-dark]_&]:bg-base-200" : "text-base-content/60 hover:text-base-content"}`}
+                >
+                  <Icon className="h-4 w-4" /> {label}
+                  {active && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <label className="flex cursor-pointer items-center gap-3" title="Bigger text and stronger contrast for a projector or a shared screen.">
+          <span className="flex-1 text-sm font-semibold">Presentation mode</span>
+          <input type="checkbox" className="toggle toggle-primary toggle-sm" checked={presenting} onChange={(e) => setPresentation(e.target.checked)} />
+        </label>
       </div>
-      <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-base-300 p-3">
-        <input
-          type="checkbox"
-          className="toggle toggle-primary toggle-sm mt-0.5"
-          checked={presenting}
-          onChange={(e) => setPresentation(e.target.checked)}
-        />
-        <span className="min-w-0">
-          <span className="block font-medium">Presentation mode</span>
-          <span className="block text-xs text-base-content/60">Bigger text and stronger contrast for a projector or a shared screen.</span>
-        </span>
-      </label>
     </Section>
   );
 }
@@ -480,99 +418,100 @@ function NotificationsSection() {
     if (item.link) router.push(item.link);
   };
 
+  const SEG = (on) => `flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${on ? "bg-base-100 text-primary shadow-sm [[data-theme=reachly-dark]_&]:bg-base-200" : "text-base-content/60 hover:text-base-content"}`;
+
   return (
     <Section
       id="notifications"
       icon={Bell}
       title="Notifications"
-      description="What happened in your account. The same list is in the bell at the top of every page."
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="tabs tabs-boxed tabs-sm" role="tablist" aria-label="Filter notifications">
-          <button role="tab" aria-selected={!unreadOnly} className={`tab ${unreadOnly ? "" : "tab-active"}`} onClick={() => setUnreadOnly(false)}>
-            All
-          </button>
-          <button role="tab" aria-selected={unreadOnly} className={`tab gap-1.5 ${unreadOnly ? "tab-active" : ""}`} onClick={() => setUnreadOnly(true)}>
-            Unread
-            {unread > 0 && <span className="badge badge-primary badge-xs">{unread}</span>}
+      action={
+        <div className="flex items-center gap-2">
+          <div className="flex rounded-lg border border-base-300 bg-base-200/60 p-0.5 [[data-theme=reachly-dark]_&]:bg-base-300/30" role="tablist" aria-label="Filter notifications">
+            <button role="tab" aria-selected={!unreadOnly} className={SEG(!unreadOnly)} onClick={() => setUnreadOnly(false)}>
+              All
+            </button>
+            <button role="tab" aria-selected={unreadOnly} className={SEG(unreadOnly)} onClick={() => setUnreadOnly(true)}>
+              Unread
+              {unread > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] font-bold leading-4 text-primary-content">{unread}</span>}
+            </button>
+          </div>
+          <button
+            className={`${BTN} ${CONTROL_OFF}`}
+            onClick={() => mark.mutate(undefined, { onSuccess: ({ updated }) => toast.success(updated ? `Marked ${updated} as read` : "You're all caught up") })}
+            disabled={unread === 0 || mark.isPending}
+          >
+            {mark.isPending ? <Spinner /> : <CheckCheck className="h-3.5 w-3.5" />}
+            <span className="hidden sm:inline">Mark all as read</span>
           </button>
         </div>
+      }
+    >
+      {query.isLoading ? (
+        <div className="flex justify-center p-10">
+          <span className="loading loading-spinner loading-md text-primary" />
+        </div>
+      ) : query.isError ? (
+        <div className="p-8 text-center">
+          <p className="text-sm text-error">Couldn&apos;t load notifications.</p>
+          <button className={`${BTN} ${CONTROL_OFF} mt-3`} onClick={() => query.refetch()}>Try again</button>
+        </div>
+      ) : items.length === 0 ? (
+        <div className="p-10 text-center">
+          <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-base-200 text-base-content/40 [[data-theme=reachly-dark]_&]:bg-base-300">
+            <Bell className="h-5 w-5" />
+          </span>
+          <p className="text-sm font-semibold">{unreadOnly ? "Nothing unread" : "No notifications yet"}</p>
+          <p className="mt-1 text-xs text-base-content/60">
+            {unreadOnly ? "You've seen everything." : "Applications, screening results, interviews and agent updates will show up here."}
+          </p>
+        </div>
+      ) : (
+        <ul className="max-h-[30rem] divide-y divide-base-300 overflow-y-auto">
+          {items.map((item) => {
+            const { icon: Icon, tone, label } = metaFor(item.type);
+            return (
+              <li key={item.id}>
+                <button
+                  className={`flex w-full gap-3 px-5 py-3 text-left transition-colors hover:bg-base-200/60 [[data-theme=reachly-dark]_&]:hover:bg-base-300/20 ${item.readAt ? "" : "bg-primary/[0.04]"}`}
+                  onClick={() => open(item)}
+                >
+                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${tone}`}>
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-start justify-between gap-3">
+                      <span className={`text-sm ${item.readAt ? "text-base-content/85" : "font-semibold"}`}>{item.title}</span>
+                      <span className="mt-0.5 flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] text-base-content/50">
+                        {!item.readAt && <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="Unread" />}
+                        {timeAgo(item.createdAt, now)}
+                      </span>
+                    </span>
+                    {item.body && <span className="mt-0.5 block text-xs text-base-content/60">{item.body}</span>}
+                    <span className={`${PILL} mt-1.5 bg-base-200 text-base-content/65 [[data-theme=reachly-dark]_&]:bg-base-300`}>{label}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {query.hasNextPage && (
         <button
-          className="btn btn-outline btn-sm gap-1"
-          onClick={() => mark.mutate(undefined, { onSuccess: ({ updated }) => toast.success(updated ? `Marked ${updated} as read` : "You're all caught up") })}
-          disabled={unread === 0 || mark.isPending}
+          className="flex h-10 w-full items-center justify-center gap-2 border-t border-base-300 text-xs font-semibold text-base-content/70 transition-colors hover:bg-base-200/60 hover:text-primary"
+          onClick={() => query.fetchNextPage()}
+          disabled={query.isFetchingNextPage}
         >
-          {mark.isPending ? <span className="loading loading-spinner loading-xs" /> : <CheckCheck className="h-4 w-4" />}
-          Mark all as read
+          {query.isFetchingNextPage && <Spinner />}
+          Load older notifications
         </button>
-      </div>
-
-      <div className="border border-base-300 rounded-xl overflow-hidden">
-        {query.isLoading ? (
-          <div className="p-8 flex justify-center">
-            <span className="loading loading-spinner loading-md text-primary" />
-          </div>
-        ) : query.isError ? (
-          <div className="p-6 text-center">
-            <p className="text-sm text-error">Couldn&apos;t load notifications.</p>
-            <button className="btn btn-ghost btn-sm mt-2" onClick={() => query.refetch()}>Try again</button>
-          </div>
-        ) : items.length === 0 ? (
-          <div className="p-8 text-center">
-            <Bell className="h-8 w-8 text-base-content/20 mx-auto mb-2" />
-            <p className="text-sm font-medium">{unreadOnly ? "Nothing unread" : "No notifications yet"}</p>
-            <p className="text-xs text-base-content/60 mt-1">
-              {unreadOnly ? "You've seen everything." : "Applications, screening results, interviews and agent updates will show up here."}
-            </p>
-          </div>
-        ) : (
-          <ul className="divide-y divide-base-300 max-h-[28rem] overflow-y-auto">
-            {items.map((item) => {
-              const { icon: Icon, tone, label } = metaFor(item.type);
-              return (
-                <li key={item.id}>
-                  <button
-                    className={`w-full text-left px-4 py-3 flex gap-3 hover:bg-base-200 transition-colors ${item.readAt ? "" : "bg-primary/5"}`}
-                    onClick={() => open(item)}
-                  >
-                    <span className={`p-2 rounded-lg h-fit ${tone}`}>
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <span className="flex-1 min-w-0">
-                      <span className="flex items-start justify-between gap-2">
-                        <span className={`text-sm ${item.readAt ? "" : "font-semibold"}`}>{item.title}</span>
-                        <span className="text-[11px] text-base-content/50 whitespace-nowrap mt-0.5">{timeAgo(item.createdAt, now)}</span>
-                      </span>
-                      {item.body && <span className="block text-xs text-base-content/60 mt-0.5">{item.body}</span>}
-                      <span className="flex items-center gap-2 mt-1.5">
-                        <span className="badge badge-ghost badge-sm">{label}</span>
-                        {!item.readAt && (
-                          <span className="flex items-center gap-1 text-[11px] text-primary">
-                            <span className="h-1.5 w-1.5 rounded-full bg-primary" /> Unread
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {query.hasNextPage && (
-          <button className="btn btn-ghost btn-sm w-full rounded-none border-t border-base-300" onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>
-            {query.isFetchingNextPage && <span className="loading loading-spinner loading-xs" />}
-            Load older notifications
-          </button>
-        )}
-      </div>
-
-      <div>
-        <p className="text-xs font-medium text-base-content/70 mb-1.5">You are notified when</p>
-        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs text-base-content/70">
+      )}
+      <div className="border-t border-base-300 bg-base-200/30 px-5 py-3 [[data-theme=reachly-dark]_&]:bg-base-300/10">
+        <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/50">You are notified when</p>
+        <ul className="grid grid-cols-1 gap-x-4 gap-y-1 text-xs text-base-content/70 sm:grid-cols-2">
           {NOTIFICATION_EVENTS.map((event) => (
             <li key={event} className="flex items-center gap-1.5">
-              <Check className="h-3 w-3 text-success shrink-0" /> {event}
+              <Check className="h-3 w-3 shrink-0 text-success" /> {event}
             </li>
           ))}
         </ul>
@@ -605,39 +544,40 @@ export default function SettingsPage() {
           <span className="loading loading-spinner loading-lg text-primary" />
         </div>
       ) : (
-        <div className="p-4 md:p-6 space-y-6 max-w-7xl">
-          <PageHeader icon={Settings} title="Settings" description="Your profile, workspaces, notifications, security and appearance." />
-
-          {/* Account settings on the left, preferences on the right on wide screens */}
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
-            <div className="xl:col-span-2 space-y-6">
+        <div className="w-full p-4 md:p-6">
+          {/* Your account on the left, preferences on the right on wide screens */}
+          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-3">
+            <div className="space-y-5 xl:col-span-2">
               <ProfileSection session={session} update={update} />
-              <NotificationsSection />
-              <WorkspacesSection session={session} update={update} />
               <SecuritySection session={session} update={update} />
+              <NotificationsSection />
             </div>
 
-            <div className="space-y-6">
+            <div className="space-y-5">
               <AppearanceSection />
+              <WorkspacesSection session={session} update={update} />
 
-              <Section
-                icon={Plug}
-                title="Connected platforms"
-                description="Connect or disconnect your LinkedIn and Rozee.pk accounts."
-              >
-                <div>
-                  <Link href="/dashboard/platforms" className="btn btn-outline btn-sm">
-                    Manage platforms
-                  </Link>
-                </div>
-              </Section>
-
-              <Section icon={LogOut} title="Session" description={`Signed in as ${session.user?.email}.`}>
-                <div>
-                  <button className="btn btn-outline btn-error btn-sm gap-2" onClick={() => signOut({ callbackUrl: "/" })}>
-                    <LogOut className="h-4 w-4" /> Sign out
-                  </button>
-                </div>
+              <Section icon={Plug} title="Account">
+                <ul className="divide-y divide-base-300">
+                  <li className="flex items-center gap-3 px-5 py-3.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold">Connected platforms</span>
+                      <span className="block truncate text-xs text-base-content/55">LinkedIn and Rozee.pk</span>
+                    </span>
+                    <Link href="/dashboard/platforms" className={`${BTN} ${CONTROL_OFF}`}>
+                      Manage <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </li>
+                  <li className="flex items-center gap-3 px-5 py-3.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold">Session</span>
+                      <span className="block truncate text-xs text-base-content/55" title={session.user?.email}>Signed in as {session.user?.email}</span>
+                    </span>
+                    <button className={`${BTN} border-base-300 bg-base-100 text-error hover:border-error/40 hover:bg-error/[0.06] [[data-theme=reachly-dark]_&]:bg-base-200`} onClick={() => signOut({ callbackUrl: "/" })}>
+                      <LogOut className="h-3.5 w-3.5" /> Sign out
+                    </button>
+                  </li>
+                </ul>
               </Section>
             </div>
           </div>

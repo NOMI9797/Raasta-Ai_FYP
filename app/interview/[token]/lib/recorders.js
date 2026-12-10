@@ -57,7 +57,8 @@ export function startRecorders(stream, { recordVideo, queue, firstPart = {} }) {
     recorders.push(startOne(stream, {
       kind: "video",
       mimeType: pickType(["video/webm;codecs=vp8,opus", "video/webm"]),
-      bitsPerSecond: 1_000_000,
+      // 640×360 webcam video: 500 kbit/s looks the same as 1 Mbit/s and halves what the candidate uploads
+      bitsPerSecond: 500_000,
       queue,
       firstPart: firstPart.video || 0,
     }));

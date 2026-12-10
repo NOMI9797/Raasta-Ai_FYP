@@ -82,6 +82,47 @@ test("assembly: a later success clears the recorded problem", async () => {
   assert.equal(database.row.errorMessage, null);
 });
 
+test("assembly: with cleanUp the parts are deleted once the joined file is saved; without it they stay", async () => {
+  const keys = [...partKeys("audio", 3), ...partKeys("video", 2), "recordings/iv1/behavior/00000.json"];
+  const removed = [];
+  const database = fakeDb({});
+  const result = await assembleRecording("iv1", { cleanUp: true }, {
+    database, list: listing(keys), concat: async (p, o) => ({ outKey: o }), remove: async (k) => { removed.push(k); },
+  });
+  assert.deepEqual(removed, [...partKeys("audio", 3), ...partKeys("video", 2)], "the camera numbers stay: the analysis reads them");
+  assert.equal(result.partsRemoved, 5);
+  assert.equal(result.status, "complete");
+
+  const kept = [];
+  await assembleRecording("iv1", {}, { database: fakeDb({}), list: listing(keys), concat: async (p, o) => ({ outKey: o }), remove: async (k) => { kept.push(k); } });
+  assert.deepEqual(kept, [], "the analysis's own join never deletes anything");
+});
+
+test("assembly: a failed join keeps the parts, so a retry still has them", async () => {
+  const removed = [];
+  await assert.rejects(assembleRecording("iv1", { strict: true, cleanUp: true }, {
+    database: fakeDb({}), list: listing(partKeys("audio", 2)), concat: () => Promise.reject(new Error("storage timeout")), remove: async (k) => { removed.push(k); },
+  }));
+  assert.deepEqual(removed, []);
+});
+
+test("assembly: a final part sent again after the join is deleted and the joined recording is kept", async () => {
+  // The parts were deleted after the join; the browser resent the final part because its reply was lost
+  const database = fakeDb({ interview: { recordingStatus: "complete", recordingAudioKey: "recordings/iv1/audio.webm" } });
+  const removed = [];
+  const result = await assembleRecording("iv1", { kind: "audio", strict: true, cleanUp: true }, {
+    database,
+    list: listing(["recordings/iv1/audio/00041.webm"]),
+    concat: () => Promise.reject(new MediaToolError("No part starts with a WebM header", { code: "no_header" })),
+    remove: async (k) => { removed.push(k); },
+  });
+  assert.deepEqual(removed, ["recordings/iv1/audio/00041.webm"]);
+  assert.deepEqual(result.errors, {});
+  assert.equal(database.row.recordingAudioKey, "recordings/iv1/audio.webm");
+  assert.equal(database.row.recordingStatus, "complete");
+  assert.equal(database.row.errorMessage, null);
+});
+
 // ─── analysis ───
 
 const RATE = 16000;
@@ -202,6 +243,38 @@ test("analysis: waits while parts are still arriving, but not after a failed joi
   const failed = fakeDb({ interview: { recordingStatus: "failed" }, turns: TURNS });
   const result = await analyseInterview("iv1", {}, { database: failed, now: () => new Date(soon.getTime() + 60_000), client: noEngine(), list: listing([]), loadBehavior: async () => ({ stored: [], unavailable: null }) });
   assert.ok(result.analysis, "a failed join is not waited out");
+});
+
+test("analysis: starts once the audio is joined when the video isn't needed, without waiting for the video upload", async () => {
+  const soon = new Date(START + 900_000 + 60_000);
+  const track = async () => ({ stored: [{ receivedAt: START + 30_000, batch: trackBatch(30) }], unavailable: null });
+  const audioOnly = { recordingStatus: "uploading", recordingAudioKey: "recordings/iv1/audio.webm" };
+
+  // Audio joined + a camera track: analyse now; the video is still uploading and isn't touched
+  const database = fakeDb({ interview: audioOnly, turns: TURNS });
+  let joined = 0;
+  const result = await analyseInterview("iv1", {}, { database, now: () => soon, client: noEngine(), decode: async () => fakeAudio(), loadBehavior: track, concat: async () => { joined += 1; return {}; } });
+  assert.ok(result.analysis, "analysed without waiting");
+  assert.equal(result.analysis.media, "ok");
+  assert.ok(result.analysis.behavior, "eye contact from the camera track");
+  assert.equal(joined, 0, "no join attempted for the unfinished video");
+
+  // No camera track: the video is the eye-contact fallback, so it waits for the video
+  const noTrack = fakeDb({ interview: audioOnly, turns: TURNS });
+  assert.deepEqual(await analyseInterview("iv1", {}, { database: noTrack, now: () => soon, client: noEngine(), loadBehavior: async () => ({ stored: [], unavailable: null }) }), { waiting: true });
+
+  // Facial expressions read the video: wait for it too
+  const face = fakeDb({ interview: audioOnly, turns: TURNS });
+  assert.deepEqual(await analyseInterview("iv1", {}, { database: face, now: () => soon, client: noEngine(), faceEnabled: true, loadBehavior: track }), { waiting: true });
+});
+
+test("analysis: tone of voice starts in the AI engine before the voice metrics run here", async () => {
+  const database = fakeDb({ interview: { recordingStatus: "complete", recordingAudioKey: "a" }, turns: TURNS });
+  const order = [];
+  const client = { ...noEngine(), emotion: async () => { order.push("emotion started"); await new Promise((r) => setTimeout(r, 20)); order.push("emotion done"); return { dominant: "neutral", distribution: { neutral: 1 }, confidenceAvg: 0.9, segments: [] }; } };
+  const { analysis } = await analyseInterview("iv1", {}, { database, client, decode: async () => { order.push("decode"); return fakeAudio(); }, loadBehavior: async () => ({ stored: [], unavailable: null }) });
+  assert.deepEqual(order.slice(0, 2), ["emotion started", "decode"]);
+  assert.equal(analysis.emotion.dominant, "neutral");
 });
 
 test("gaze from the camera uses the answering figures when there are enough, else the whole interview", () => {

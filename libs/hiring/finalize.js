@@ -1,7 +1,7 @@
 // Stage 2, part 2: final score, LLM summary and suggested decision for one candidate
 // (docs/ai-hiring/11-stage2-evaluation.md §2). Rejections need the recruiter unless autoFinalize.
 // Relative imports only — runs in the hiring worker.
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "../db";
 import { candidates, interviewResponses, interviews, jobs } from "../schema";
 import { CANDIDATE_STATUS } from "./statuses";
@@ -108,7 +108,6 @@ export async function finalizeCandidate({ candidateId, interviewId }, deps) {
   }
 
   const now = d.now();
-  const previous = candidate.finalAnalysis || {};
   const finalAnalysis = {
     ...summary,
     suggestedDecision,
@@ -119,13 +118,19 @@ export async function finalizeCandidate({ candidateId, interviewId }, deps) {
     interviewId,
     computedAt: now.toISOString(),
     version: FINAL_ANALYSIS_VERSION,
-    // Keep the record of an earlier decision / outcome email when re-analysing
-    ...(previous.decision ? { decision: previous.decision } : {}),
-    ...(previous.outcomeEmail ? { outcomeEmail: previous.outcomeEmail } : {}),
   };
 
-  await d.database.update(interviews).set({ communicationScore: communication.score, updatedAt: now }).where(eq(interviews.id, interviewId));
-  await d.database.update(candidates).set({ finalScore: final.score, finalAnalysis, updatedAt: now }).where(eq(candidates.id, candidateId));
+  // The new evaluation replaces the old one, but a decision or outcome email recorded meanwhile stays: the
+  // database keeps those two keys from the row as it is now, not as it was read before the LLM call
+  const keep = sql`jsonb_strip_nulls(jsonb_build_object(
+    'decision', ${candidates.finalAnalysis}::jsonb->'decision',
+    'outcomeEmail', ${candidates.finalAnalysis}::jsonb->'outcomeEmail'))`;
+  await Promise.all([
+    d.database.update(interviews).set({ communicationScore: communication.score, updatedAt: now }).where(eq(interviews.id, interviewId)),
+    d.database.update(candidates)
+      .set({ finalScore: final.score, finalAnalysis: sql`(${JSON.stringify(finalAnalysis)}::jsonb || coalesce(${keep}, '{}'::jsonb))::json`, updatedAt: now })
+      .where(eq(candidates.id, candidateId)),
+  ]);
 
   let applied = null;
   if (config.autoFinalize && suggestedDecision !== NEEDS_REVIEW && candidate.status === CANDIDATE_STATUS.INTERVIEW_COMPLETED

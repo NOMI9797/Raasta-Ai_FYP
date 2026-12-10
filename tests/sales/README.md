@@ -23,6 +23,7 @@ npm run test:sales:results         # 8. Results
 npm run test:sales:knowledge       # Knowledge base (RAG)
 npm run test:sales:agent           # Sales agent
 npm run test:sales:workspace       # Campaign workspace (funnel, next step, tabs, activity timeline)
+npm run test:sales:cache           # The sales screens' browser cache (shared keys, out of date after a save)
 
 npm run test:sales:live            # real Gmail, Groq, Indeed, Serper and the embedding model (needs .env.local credentials)
 ```
@@ -57,6 +58,7 @@ so the parts don't affect each other; the database connection is closed once, at
 | `knowledge-base.test.js` | `npm run test:sales:knowledge` | 31 | Chunking, local embeddings and pgvector hybrid search, grounded answers |
 | `sales-agent.test.js` | `npm run test:sales:agent` | 23 | Planner and approval policy, lead scoring, whole agent runs |
 | `campaign-workspace.test.js` | `npm run test:sales:workspace` | 24 | The campaign workspace: funnel, next step, campaign status, tab badges and links, the activity timeline (you, the agent, the leads) |
+| `client-cache.test.js` | `npm run test:sales:cache` | 9 | The sales screens' browser cache: shared keys, which saves mark it out of date, that marking reloads nothing, revisits within 30 s ask nothing |
 | `live-services.test.js` | `npm run test:sales:live` | 6 | Real services: Gmail SMTP/IMAP, Groq, Indeed, Serper, Rozee.pk search, embeddings (opt-in) |
 
 ## Every test case
@@ -464,6 +466,25 @@ Integration (database) · The header and timeline APIs' data, from a throw-away 
 - only the owner (or an admin) can open a campaign
 - the header shows the funnel, the agent, what waits for you and the next step
 - the timeline marks the email the agent sent (approved by you) and its waiting request
+
+### `client-cache.test.js`: the sales screens' browser cache (9)
+
+`components/sales/salesQueries.js`, docs/ai-hiring/21 §9. Unit tests on a real TanStack Query cache, no server.
+
+| # | Test | Expected |
+|---|---|---|
+| 1 | Find, Research and Outreach share one cache entry for a campaign's leads | one key per campaign, different per campaign |
+| 2 | The Inbox, Meetings and Approvals pages and a campaign's own tab are separate entries | "all" for the pages, the campaign id inside a campaign |
+| 3 | Messages and outreach are cached per platform | Rozee.pk and Indeed apart |
+| 4 | Every sales key starts with `sales` | nothing else in the app is touched |
+| 5 | A save to a sales API counts as a change; reads, failures and other APIs do not | POST/PATCH/DELETE to `/api/sales`, `/api/campaigns`, `/api/agents`, `/api/leads` only when it succeeded |
+| 6 | After a sales save every sales screen, the campaign list and sales analytics are out of date | the hiring cache is untouched |
+| 7 | Marking out of date reloads nothing, not even a screen on display | no request; the screen refreshes itself as before |
+| 8 | A screen opened after a save asks again but shows its cached data meanwhile | cached data at once, one request, then the new data |
+| 9 | A screen opened again within 30 s asks nothing | one request for two visits |
+
+Speed in the browser: `npm run perf:navigation:sales` (needs `RAASTA_EMAIL` and `RAASTA_PASSWORD`; reads only) opens
+Campaigns, Inbox, Meetings, Approvals and Knowledge base twice and lists each visit's time and API calls.
 
 ### `live-services.test.js`: real services (opt-in)
 

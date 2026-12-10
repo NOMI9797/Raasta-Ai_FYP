@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { FileUp, Info, Loader2, Plus } from "lucide-react";
 import { readLinkedInLeadsCsv } from "@/libs/sales/csv";
+import { CONTROL, CONTROL_OFF, CONTROL_ON, TABLE_HEAD_ROW, TABLE_ROW } from "@/components/ui/dashboard";
 
 // Add LinkedIn people to the campaign: paste profile URLs, or upload a CSV
 // (a LinkedIn / Sales Navigator export or your own sheet with a URL column).
@@ -60,17 +61,17 @@ export default function LinkedInImport({ campaignId, onImported }) {
   const total = pastedUrls.length + (csvRows?.rows.length || 0);
 
   return (
-    <div className="card bg-base-200 border border-base-300 p-4 space-y-4">
-      <p className="text-sm text-base-content/70 flex gap-2">
-        <Info className="h-4 w-4 mt-0.5 shrink-0" />
+    <div className="space-y-4 rounded-2xl border border-base-300 bg-base-100 p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] [[data-theme=reachly-dark]_&]:bg-base-200">
+      <p className="flex gap-2 text-sm text-base-content/70">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
         LinkedIn leads are people. Add their profile URLs; in the Research step we read their profile and recent posts.
       </p>
 
       <div className="grid gap-4 md:grid-cols-2">
         <label className="form-control">
-          <span className="label-text text-xs mb-1">Paste profile URLs (one per line)</span>
+          <span className="mb-1.5 text-sm font-semibold">Paste profile URLs (one per line)</span>
           <textarea
-            className="textarea textarea-bordered h-32 text-sm font-mono"
+            className="h-32 w-full rounded-lg border border-base-300 bg-base-100 p-3 font-mono text-sm outline-none transition-colors focus:border-primary/50 [[data-theme=reachly-dark]_&]:bg-base-200"
             placeholder={"https://www.linkedin.com/in/someone\nhttps://www.linkedin.com/in/someone-else"}
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -79,11 +80,11 @@ export default function LinkedInImport({ campaignId, onImported }) {
         </label>
 
         <div className="flex flex-col">
-          <span className="label-text text-xs mb-1">Or upload a CSV</span>
+          <span className="mb-1.5 text-sm font-semibold">Or upload a CSV</span>
           <button
             type="button"
             onClick={() => fileInput.current?.click()}
-            className="flex-1 min-h-32 rounded-lg border-2 border-dashed border-base-300 hover:border-primary/50 flex flex-col items-center justify-center gap-1 text-sm text-base-content/70 p-4"
+            className="flex min-h-32 flex-1 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-base-300 p-4 text-sm text-base-content/70 transition-colors hover:border-primary/40 hover:bg-primary/[0.03] hover:text-primary"
           >
             <FileUp className="h-6 w-6" />
             {csvRows ? (
@@ -106,10 +107,10 @@ export default function LinkedInImport({ campaignId, onImported }) {
       </div>
 
       {csvRows && (
-        <div className="overflow-x-auto max-h-56 rounded-lg border border-base-300 bg-base-100">
+        <div className="max-h-56 overflow-x-auto rounded-xl border border-base-300 bg-base-100 [[data-theme=reachly-dark]_&]:bg-base-200">
           <table className="table table-xs">
             <thead>
-              <tr>
+              <tr className={TABLE_HEAD_ROW}>
                 <th>Name</th>
                 <th>Title</th>
                 <th>Company</th>
@@ -118,7 +119,7 @@ export default function LinkedInImport({ campaignId, onImported }) {
             </thead>
             <tbody>
               {csvRows.rows.slice(0, 50).map((r) => (
-                <tr key={r.url}>
+                <tr key={r.url} className={TABLE_ROW}>
                   <td>{r.name || "—"}</td>
                   <td>{r.title || "—"}</td>
                   <td>{r.company || "—"}</td>
@@ -133,11 +134,11 @@ export default function LinkedInImport({ campaignId, onImported }) {
 
       <div className="flex justify-end gap-2">
         {csvRows && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCsvRows(null)}>
+          <button type="button" className={`${CONTROL} ${CONTROL_OFF}`} onClick={() => setCsvRows(null)}>
             Clear file
           </button>
         )}
-        <button type="button" className="btn btn-primary btn-sm gap-2" disabled={!total || saving} onClick={submit}>
+        <button type="button" className={`${CONTROL} ${CONTROL_ON} disabled:cursor-not-allowed disabled:opacity-50`} disabled={!total || saving} onClick={submit}>
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
           Add {total || ""} to campaign
         </button>

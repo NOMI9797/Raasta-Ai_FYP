@@ -148,7 +148,7 @@ export async function startPostingRun({ job, platform, mode = RUN_MODE.REHEARSAL
     }
   }
 
-  const kit = { ...buildPostingKit({ job, platform, postText: text, applyUrl: jobApplyUrl(job.id), now }), options: clean, ...(account ? { account } : {}) };
+  const kit = { ...buildPostingKit({ job, platform, postText: text, applyUrl: jobApplyUrl(job.id, "", platform), now }), options: clean, ...(account ? { account } : {}) };
   return createRun({ jobId: job.id, userId: job.userId, platform, mode, kit, now }, deps.database ? { database } : {});
 }
 
