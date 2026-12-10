@@ -98,7 +98,6 @@ async function main() {
 
   // A fast local run is not a deployment: keep the dev conveniences that production switches off
   env.SERVICE_CONTROL = env.SERVICE_CONTROL || "true"; // Setup guide can start / stop the other programs
-  env.EMAIL_OUTBOX = env.EMAIL_OUTBOX || "local";       // without a Mailgun key, emails go to .storage/outbox
   console.log(`Starting the web app in fast mode on http://localhost:${options.port}`);
   const server = spawn(process.execPath, [NEXT_BIN, "start", "-p", String(options.port)], { cwd: ROOT, env, stdio: "inherit" });
   const stop = () => server.kill();

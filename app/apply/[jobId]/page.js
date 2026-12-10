@@ -78,6 +78,9 @@ export default function ApplyPage({ params }) {
       if (normalizedLinkedin) fd.append("linkedinUrl", normalizedLinkedin);
       if (form.coverNote) fd.append("coverNote", form.coverNote);
       if (resumeFile) fd.append("resume", resumeFile);
+      // The job post's apply link says where the applicant came from (?src=linkedin); the server checks the value
+      const source = new URLSearchParams(window.location.search).get("src");
+      if (source) fd.append("source", source);
 
       const res = await fetch(`/api/hiring/apply/${jobId}`, {
         method: "POST",

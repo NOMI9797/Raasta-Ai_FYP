@@ -13,7 +13,10 @@ import { deliverEmail, interviewLink, inviteEmail, reminderEmail } from "./email
 import { getRedisClient } from "../redis";
 
 export const MAX_EXTEND_HOURS = 24 * 30;
-const EMAIL_FAILED_PREFIX = "invite_email_failed";
+// errorMessage prefixes the recruiter UI reads: the email failed (retry helps), or it was only saved as a
+// file because no email service is set up (the recruiter downloads it and sends the link themselves)
+export const EMAIL_FAILED_PREFIX = "invite_email_failed";
+export const EMAIL_SAVED_PREFIX = "invite_email_saved";
 
 export class InviteError extends Error {
   /** status: HTTP status for API routes; retryable: the worker should try again later */
@@ -45,13 +48,17 @@ function defaults(deps = {}) {
   };
 }
 
+// One round trip for the candidate, its job and the job's owner (each query costs ~300 ms on a far database)
 async function loadCandidateContext(database, candidateId) {
-  const [candidate] = await database.select().from(candidates).where(eq(candidates.id, candidateId)).limit(1);
-  if (!candidate) throw new InviteError("Candidate not found", { code: "not_found", status: 404 });
-  const [job] = await database.select().from(jobs).where(eq(jobs.id, candidate.jobId)).limit(1);
-  if (!job) throw new InviteError("Job not found", { code: "not_found", status: 404 });
-  const [owner] = await database.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, job.userId)).limit(1);
-  return { candidate, job, hiringTeam: owner?.name || null, replyTo: owner?.email || null };
+  const [row] = await database
+    .select({ candidate: candidates, job: jobs, ownerName: users.name, ownerEmail: users.email })
+    .from(candidates)
+    .innerJoin(jobs, eq(jobs.id, candidates.jobId))
+    .leftJoin(users, eq(users.id, jobs.userId))
+    .where(eq(candidates.id, candidateId))
+    .limit(1);
+  if (!row) throw new InviteError("Candidate not found", { code: "not_found", status: 404 });
+  return { candidate: row.candidate, job: row.job, hiringTeam: row.ownerName || null, replyTo: row.ownerEmail || null };
 }
 
 async function activeInterview(database, candidateId) {
@@ -84,24 +91,32 @@ function emailVars({ candidate, job, hiringTeam, replyTo }, { token, expiresAt }
 }
 
 /**
- * Email an invite (new token on the given interview row). On failure the row keeps an
- * errorMessage and the error is rethrown as retryable; a retry rotates the token again.
+ * Email an invite (new token on the given interview row). Every attempt that doesn't reach the
+ * candidate also saves the email as a file (outbox/interview-<id>.html, the latest link) for the
+ * recruiter to download. No email service set up: the row says so and the result is
+ * { delivered: "outbox" } (retrying can't help). A failed send: the row keeps the reason and the error
+ * is rethrown as retryable; a retry rotates the token again.
  */
 async function emailInvite(d, ctx, interview, { token, template = "invite" }) {
   const vars = emailVars(ctx, { token, expiresAt: interview.expiresAt });
   const message = template === "reminder" ? reminderEmail(vars, d.now()) : inviteEmail(vars);
+  const saveAs = `interview-${interview.id}`;
   try {
     // Replies go to the recruiter who owns the job, not to a no-reply address
-    const result = await d.deliver({ to: ctx.candidate.email, replyTo: ctx.replyTo || undefined, tags: ["interview-invite", template], ...message });
-    await d.database.update(interviews).set({ errorMessage: null, updatedAt: d.now() }).where(eq(interviews.id, interview.id));
-    return result;
+    const result = await d.deliver({ to: ctx.candidate.email, replyTo: ctx.replyTo || undefined, tags: ["interview-invite", template], ...message }, { saveAs });
+    const saved = result?.delivered === "outbox";
+    await d.database.update(interviews)
+      .set({ errorMessage: saved ? `${EMAIL_SAVED_PREFIX}: no email service is set up, so the email was saved as a file` : null, updatedAt: d.now() })
+      .where(eq(interviews.id, interview.id));
+    return { ...result, emailed: !saved };
   } catch (error) {
-    // MailError carries a hint ("add the recipient as an authorized recipient…") worth showing the recruiter
+    // MailError carries a hint ("use an app password…") worth showing the recruiter
     const reason = [error?.message || error, error?.hint].filter(Boolean).join(" — ");
     await d.database.update(interviews)
       .set({ errorMessage: `${EMAIL_FAILED_PREFIX}: ${String(reason).slice(0, 400)}`, updatedAt: d.now() })
       .where(eq(interviews.id, interview.id));
-    throw new InviteError("The invite email could not be sent", { code: "email_failed", status: 502, retryable: true });
+    const copy = error?.savedFile ? " A copy was saved: download it from the candidate's interview section." : "";
+    throw new InviteError(`The invite email could not be sent: ${String(error?.message || error).slice(0, 200)}.${copy}`, { code: "email_failed", status: 502, retryable: true });
   }
 }
 
@@ -116,13 +131,14 @@ export async function sendInvite(candidateId, { resend = false } = {}, deps) {
   const config = getHiringConfig(job);
 
   const current = await activeInterview(d.database, candidateId);
-  // Idempotent: a repeated send-invite does nothing, unless the earlier email failed
+  // Idempotent: a repeated send-invite does nothing, unless the earlier email failed…
   if (current && !resend) {
-    if (current.status === INTERVIEW_STATUS.INVITED && current.errorMessage?.startsWith(EMAIL_FAILED_PREFIX)) {
+    // …or was only saved as a file (an email service may be set up by now)
+    if (current.status === INTERVIEW_STATUS.INVITED && [EMAIL_FAILED_PREFIX, EMAIL_SAVED_PREFIX].some((p) => current.errorMessage?.startsWith(p))) {
       const { token, tokenHash } = createInviteToken();
       await d.database.update(interviews).set({ tokenHash, updatedAt: d.now() }).where(eq(interviews.id, current.id));
       const delivered = await emailInvite(d, ctx, current, { token });
-      return { interviewId: current.id, expiresAt: current.expiresAt, delivered: delivered.delivered, retried: true };
+      return { interviewId: current.id, expiresAt: current.expiresAt, delivered: delivered.delivered, emailed: delivered.emailed, retried: true };
     }
     return { skipped: "already invited", interviewId: current.id };
   }
@@ -150,6 +166,14 @@ export async function sendInvite(candidateId, { resend = false } = {}, deps) {
   const interview = await d.database.transaction(async (tx) => {
     // Serialise invites for the same candidate
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`invite:${candidateId}`}))`);
+    // A send that ran at the same moment (the agent and a recruiter's click) may have invited the candidate
+    // while this one waited for the lock: without a resend, keep that invite instead of cancelling its link
+    if (!resend) {
+      const [raced] = await tx.select({ id: interviews.id }).from(interviews)
+        .where(and(eq(interviews.candidateId, candidateId), inArray(interviews.status, ACTIVE_INTERVIEW_STATUSES)))
+        .limit(1);
+      if (raced) return { raced: raced.id };
+    }
     await tx.update(interviews)
       .set({ status: INTERVIEW_STATUS.CANCELLED, updatedAt: now })
       .where(and(eq(interviews.candidateId, candidateId), inArray(interviews.status, [INTERVIEW_STATUS.INVITED, INTERVIEW_STATUS.OPENED])));
@@ -168,9 +192,11 @@ export async function sendInvite(candidateId, { resend = false } = {}, deps) {
     return row;
   });
 
+  if (interview.raced) return { skipped: "already invited", interviewId: interview.raced };
+
   const delivered = await emailInvite(d, ctx, interview, { token });
   await d.publish(job.userId, { type: "invite_sent", candidateId, interviewId: interview.id });
-  return { interviewId: interview.id, expiresAt, delivered: delivered.delivered };
+  return { interviewId: interview.id, expiresAt, delivered: delivered.delivered, emailed: delivered.emailed };
 }
 
 /**
@@ -195,7 +221,7 @@ export async function sendReminder(interviewId, deps) {
     .returning({ id: interviews.id });
   if (!claimed.length) return { skipped: "not due" };
   const delivered = await emailInvite(d, ctx, interview, { token, template: "reminder" });
-  return { interviewId, delivered: delivered.delivered };
+  return { interviewId, delivered: delivered.delivered, emailed: delivered.emailed };
 }
 
 /** Interviews due a reminder (status invited, not opened, invited ≥ reminderAfterHours ago, > 2 h left). */

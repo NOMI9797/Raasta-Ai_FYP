@@ -52,8 +52,8 @@ export function skillAppearsIn(skill, text) {
   );
 }
 
-// Everything in the resume a skill claim can be checked against
-function evidenceText(parsed) {
+// Everything in the resume a skill claim can be checked against (also used by Talent Rediscovery)
+export function evidenceText(parsed) {
   const parts = [parsed._resumeText || ""];
   const add = (value) => {
     if (Array.isArray(value)) value.forEach(add);
@@ -200,11 +200,13 @@ export async function scoreCandidateFit({ job, candidate }, { llm = chatJSON, sl
  * error rethrown. Returns { candidateId, jobId, fitScore }.
  */
 export async function screenCandidate(candidateId, { database = db, scorer = scoreCandidateFit } = {}) {
-  const [candidate] = await database.select().from(candidates).where(eq(candidates.id, candidateId)).limit(1);
-  if (!candidate) return { candidateId, skipped: "candidate not found" };
-
-  const [job] = await database.select().from(jobs).where(eq(jobs.id, candidate.jobId)).limit(1);
-  if (!job) return { candidateId, skipped: "job not found" };
+  // Candidate and job in one round trip (a job can't be missing: candidates are deleted with their job)
+  const [row] = await database.select({ candidate: candidates, job: jobs }).from(candidates)
+    .innerJoin(jobs, eq(jobs.id, candidates.jobId))
+    .where(eq(candidates.id, candidateId))
+    .limit(1);
+  if (!row) return { candidateId, skipped: "candidate not found" };
+  const { candidate, job } = row;
 
   let result;
   try {

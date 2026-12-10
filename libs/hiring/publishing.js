@@ -372,7 +372,7 @@ export async function publishToPlatform({ job, platform, mode = PUBLISH_MODE.AUT
   if (mode === PUBLISH_MODE.HANDOFF) {
     await d.database.insert(jobPublications).values({ ...base, mode: PUBLISH_MODE.HANDOFF, status: PUBLICATION_STATUS.HANDED_OFF, completedAt: stamp });
     // For the platforms posted to with the browser extension, the hand-off also carries the kit it shows beside the form
-    const kit = KIT_PLATFORMS.includes(platform) ? buildPostingKit({ job, platform, postText: text, applyUrl: jobApplyUrl(job.id), now: stamp }) : undefined;
+    const kit = KIT_PLATFORMS.includes(platform) ? buildPostingKit({ job, platform, postText: text, applyUrl: jobApplyUrl(job.id, "", platform), now: stamp }) : undefined;
     return { platform, ok: true, status: PUBLICATION_STATUS.HANDED_OFF, mode, text, handoffUrl: composerHandoffUrl(platform, text), ...(kit ? { kit } : {}) };
   }
 

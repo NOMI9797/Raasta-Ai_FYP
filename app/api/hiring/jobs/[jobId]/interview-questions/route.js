@@ -15,17 +15,19 @@ function ownerFilter(jobId, user) {
 export const GET = withAuth(async (request, { params, user }) => {
   try {
     const { jobId } = params;
-    const [job] = await db
-      .select({ id: jobs.id, title: jobs.title, hiringConfig: jobs.hiringConfig })
-      .from(jobs)
-      .where(ownerFilter(jobId, user))
-      .limit(1);
+    const candidateId = new URL(request.url).searchParams.get("candidateId");
+    // The access check and the questions together (one round trip); the questions are dropped when the job isn't theirs
+    const [[job], questions] = await Promise.all([
+      db.select({ id: jobs.id, title: jobs.title, hiringConfig: jobs.hiringConfig })
+        .from(jobs)
+        .where(ownerFilter(jobId, user))
+        .limit(1),
+      listQuestions(jobId, { candidateId }),
+    ]);
     if (!job) {
       return NextResponse.json({ error: "Job not found" }, { status: 404 });
     }
 
-    const candidateId = new URL(request.url).searchParams.get("candidateId");
-    const questions = await listQuestions(jobId, { candidateId });
     return NextResponse.json({ success: true, job, questions });
   } catch (error) {
     console.error("List interview questions error:", error?.message);

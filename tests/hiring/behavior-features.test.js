@@ -94,3 +94,11 @@ test("batches built in the browser are accepted by the server's validation", () 
   assert.equal(clean.yaw[1], null, "a sample without a face keeps null");
   assert.deepEqual(clean.f, [1, 0, 1]);
 });
+
+test("tracking error: a failed file load (a DOM Event) is described in words, not [object Event]", async () => {
+  const { describeTrackingError } = await import("../../app/interview/[token]/lib/behavior-features");
+  const event = { type: "error", target: { src: "http://localhost:8085/mediapipe/wasm/vision_wasm_internal.js" } };
+  assert.match(describeTrackingError(event), /couldn't be loaded \(\/mediapipe\/wasm\/vision_wasm_internal\.js\).*sync:mediapipe/);
+  assert.equal(describeTrackingError(new Error("WebGL not supported")), "WebGL not supported");
+  assert.equal(describeTrackingError("[object Event]"), "a camera-tracking file couldn't be loaded");
+});

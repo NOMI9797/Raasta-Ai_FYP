@@ -5,6 +5,7 @@ loaders, so the service starts — and /health answers — without them. Tests r
 with set_override(name, obj).
 """
 import json
+import logging
 import os
 import threading
 import urllib.request
@@ -92,23 +93,66 @@ def get_tts():
 
 # ─── Speech emotion: Wav2Vec2 classifier ───
 
+def _emotion_model_class():
+    """Wav2Vec2 with a mean-pooled classification head (dense → tanh → out_proj).
+
+    The default checkpoint stores its head as classifier.dense / classifier.out_proj, which
+    Wav2Vec2ForSequenceClassification doesn't have: loaded with that class the head was random
+    and so was every prediction. This class matches the checkpoint, so every weight loads.
+    """
+    import torch
+    from transformers import Wav2Vec2Model, Wav2Vec2PreTrainedModel
+
+    class Head(torch.nn.Module):
+        def __init__(self, config):
+            super().__init__()
+            self.dense = torch.nn.Linear(config.hidden_size, config.hidden_size)
+            self.out_proj = torch.nn.Linear(config.hidden_size, config.num_labels)
+
+        def forward(self, pooled):
+            return self.out_proj(torch.tanh(self.dense(pooled)))
+
+    class Wav2Vec2MeanPoolEmotion(Wav2Vec2PreTrainedModel):
+        def __init__(self, config):
+            super().__init__(config)
+            self.wav2vec2 = Wav2Vec2Model(config)
+            self.classifier = Head(config)
+            self.post_init()
+
+        def forward(self, input_values):
+            hidden = self.wav2vec2(input_values).last_hidden_state
+            return self.classifier(hidden.mean(dim=1))
+
+    return Wav2Vec2MeanPoolEmotion
+
+
 def get_emotion():
     """Returns predict(waveform, sr) -> (probabilities, labels)."""
 
     def load():
         _prepare_cache_dir()
         import torch
-        from transformers import Wav2Vec2FeatureExtractor, Wav2Vec2ForSequenceClassification
+        from transformers import AutoConfig, Wav2Vec2FeatureExtractor, Wav2Vec2ForSequenceClassification
 
         extractor = Wav2Vec2FeatureExtractor.from_pretrained(config.EMOTION_MODEL)
-        model = Wav2Vec2ForSequenceClassification.from_pretrained(config.EMOTION_MODEL)
+        model_config = AutoConfig.from_pretrained(config.EMOTION_MODEL)
+        # A checkpoint saved as Wav2Vec2ForSequenceClassification loads as one; any other uses the mean-pool head
+        native = "Wav2Vec2ForSequenceClassification" in (model_config.architectures or [])
+        model_class = Wav2Vec2ForSequenceClassification if native else _emotion_model_class()
+        model = model_class.from_pretrained(config.EMOTION_MODEL)
         model.eval()
-        labels = [model.config.id2label[i] for i in range(len(model.config.id2label))]
+        if config.EMOTION_QUANTIZE:
+            try:
+                model = torch.ao.quantization.quantize_dynamic(model, {torch.nn.Linear}, dtype=torch.qint8)
+            except Exception as exc:  # a torch build without quantized kernels: keep float32
+                logging.getLogger("ai-engine").warning("Emotion model not quantized: %s", exc)
+        labels = [model_config.id2label[i] for i in range(len(model_config.id2label))]
 
         def predict(waveform: np.ndarray, sr: int):
             inputs = extractor(waveform, sampling_rate=sr, return_tensors="pt", padding=True)
-            with torch.no_grad():
-                logits = model(inputs.input_values).logits
+            with torch.inference_mode():
+                out = model(inputs.input_values)
+                logits = out.logits if hasattr(out, "logits") else out
             return torch.nn.functional.softmax(logits, dim=-1)[0].cpu().numpy(), labels
 
         return predict

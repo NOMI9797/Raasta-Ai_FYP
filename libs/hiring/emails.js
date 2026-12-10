@@ -1,13 +1,14 @@
 // Candidate emails for the AI hiring pipeline (docs/ai-hiring/08-invitations.md).
 // Raasta-AI branded, HTML + plain text. Never include scores.
-// Sent through Mailgun (libs/mailgun.js). Without MAILGUN_API_KEY outside production, emails go to a
-// dev outbox folder instead (STORAGE_LOCAL_DIR/outbox) so invite links can be opened locally.
+// Sent through Mailgun (libs/mailgun.js) and/or SMTP such as Gmail (libs/smtp.js), whichever is set up,
+// one after the other. When no email goes out (nothing set up, or every service failed) a copy is saved
+// in storage under outbox/, so the recruiter can download it and send the link themselves.
 // Links are never logged.
 // Relative imports only — also runs in the hiring worker.
-import fs from "fs/promises";
-import path from "path";
 import config from "../../config";
-import { defaultFrom, sendEmail } from "../mailgun";
+import { MailError, defaultFrom, sendEmail } from "../mailgun";
+import { isSmtpConfigured, sendSmtpEmail } from "../smtp";
+import { getObjectBuffer, putObject } from "./storage";
 
 const BRAND = config.appName || "Raasta-AI";
 const INTERVIEWER = "Raasta AI Interviewer";
@@ -255,38 +256,87 @@ export function outcomeEmail({ outcome, candidateName, jobTitle, hiringTeam, can
 
 // ───────────────────────────── delivery ─────────────────────────────
 
-function outboxDir() {
-  return path.resolve(process.env.STORAGE_LOCAL_DIR || "./.storage", "outbox");
+export const OUTBOX_PREFIX = "outbox/";
+
+/**
+ * The email services that are set up, in the order they are tried: "mailgun" (MAILGUN_API_KEY; a key
+ * without a domain is tried and fails loudly) and "smtp" (SMTP_SERVER, SENDER_EMAIL, SENDER_PASSWORD).
+ * Empty means emails are only saved as files.
+ */
+export function emailServices(env = process.env) {
+  const services = [];
+  if (String(env.MAILGUN_API_KEY ?? "").trim()) services.push("mailgun");
+  if (isSmtpConfigured(env)) services.push("smtp");
+  return services;
 }
 
-// Without a Mailgun key, emails go to the local outbox. Production refuses that, unless EMAIL_OUTBOX=local
-// says so (npm run serve sets it: a fast local run is not a deployment).
-export function usesDevOutbox() {
-  if (process.env.MAILGUN_API_KEY) return false;
-  return process.env.NODE_ENV !== "production" || process.env.EMAIL_OUTBOX === "local";
+const safeName = (value) => String(value).replace(/[^a-z0-9@._-]/gi, "_").slice(0, 120);
+
+/** Storage key of a saved interview invite: one per interview, the latest link wins. */
+export function inviteFileKey(interviewId) {
+  return `${OUTBOX_PREFIX}interview-${safeName(interviewId)}.html`;
+}
+
+/** The saved copy of an interview's invite (HTML), or null when none was saved. */
+export async function readInviteFile(interviewId, { read = getObjectBuffer } = {}) {
+  try {
+    return await read(inviteFileKey(interviewId));
+  } catch {
+    return null;
+  }
+}
+
+async function saveCopy({ to, subject, text, html }, saveAs, put) {
+  const base = saveAs ? safeName(saveAs) : `${new Date().toISOString().replace(/[:.]/g, "-")}-${safeName(to)}`;
+  const page = html || `<pre>${escapeHtml(text)}</pre>`;
+  await put(`${OUTBOX_PREFIX}${base}.html`, Buffer.from(page, "utf8"), "text/html; charset=utf-8");
+  await put(`${OUTBOX_PREFIX}${base}.txt`, Buffer.from(`To: ${to}\nSubject: ${subject}\n\n${text || ""}`, "utf8"), "text/plain; charset=utf-8");
+  return `${base}.html`;
 }
 
 /**
- * Send an email. Returns { delivered: "mailgun", id } or { delivered: "outbox", file }.
- * Throws when sending fails (callers retry); a MailError says what to fix. Never logs the body (it can
- * contain an invite link).
+ * Send an email through the services that are set up (emailServices), first one that works.
+ *
+ * Returns { delivered: "mailgun" | "smtp", id } when it was sent, or { delivered: "outbox", file } when
+ * no service is set up: the email was only saved (outbox/<file>, plus a .txt copy).
+ * Throws a MailError when every service failed; the copy is saved first and named in error.savedFile.
+ * options.saveAs names the saved copy (invites use "interview-<id>", so the latest one can be found).
+ * Never logs the body (it can contain an invite link).
  */
-export async function deliverEmail({ to, subject, text, html, from, replyTo, tags }, { send, client } = {}) {
-  const sender = from || defaultFrom();
+export async function deliverEmail({ to, subject, text, html, from, replyTo, tags }, { send, client, transport, saveAs, put = putObject, env = process.env } = {}) {
+  const sender = from || defaultFrom(env);
   if (send) {
     await send({ to, subject, text, html, from: sender, replyTo, tags });
     return { delivered: "custom" };
   }
-  if (usesDevOutbox()) {
-    const dir = outboxDir();
-    await fs.mkdir(dir, { recursive: true });
-    const slug = String(to).replace(/[^a-z0-9@._-]/gi, "_");
-    const base = `${new Date().toISOString().replace(/[:.]/g, "-")}-${slug}`;
-    await fs.writeFile(path.join(dir, `${base}.html`), html, "utf8");
-    await fs.writeFile(path.join(dir, `${base}.txt`), `To: ${to}\nSubject: ${subject}\n\n${text}`, "utf8");
-    return { delivered: "outbox", file: `${base}.html` };
+  const failures = [];
+  for (const service of emailServices(env)) {
+    try {
+      if (service === "mailgun") {
+        const result = await sendEmail({ to, subject, text, html, from: sender, replyTo, tags }, { client, env });
+        return { delivered: "mailgun", id: result.id };
+      }
+      const result = await sendSmtpEmail({ to, subject, text, html, from: sender, replyTo }, { transport, env });
+      return { delivered: "smtp", id: result.id };
+    } catch (error) {
+      failures.push({ service, error });
+    }
   }
-  if (!process.env.MAILGUN_API_KEY) throw new Error("MAILGUN_API_KEY is not set");
-  const result = await sendEmail({ to, subject, text, html, from: sender, replyTo, tags }, { client });
-  return { delivered: "mailgun", id: result.id };
+
+  // Nothing went out: keep a copy the recruiter can download and send themselves
+  let file = null;
+  try {
+    file = await saveCopy({ to, subject, text, html }, saveAs, put);
+  } catch {
+    // storage is down too; the error below still says the email wasn't sent
+  }
+  if (!failures.length) return { delivered: "outbox", file };
+
+  const label = { mailgun: "Mailgun", smtp: "SMTP" };
+  const error = new MailError(
+    failures.length === 1 ? failures[0].error.message : failures.map((f) => `${label[f.service]}: ${f.error.message}`).join("; "),
+    { code: failures[failures.length - 1].error.code || "rejected", hint: failures.map((f) => f.error.hint).filter(Boolean).join(" ") || null },
+  );
+  error.savedFile = file;
+  throw error;
 }

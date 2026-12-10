@@ -1,5 +1,7 @@
 // HTTP client for the Python ai-engine's media and analysis routes (docs/ai-hiring/14-ai-engine.md).
 // Inputs are storage keys, never file paths. Relative imports only — runs in the hiring worker.
+import http from "http";
+import https from "https";
 
 export const ANALYSIS_TIMEOUT_MS = 10 * 60 * 1000;
 const CONCAT_TIMEOUT_MS = 5 * 60 * 1000;
@@ -21,7 +23,41 @@ function codeFor(status) {
   return "upstream";
 }
 
-export function createAnalysisClient({ baseUrl = process.env.AI_ENGINE_URL || "http://localhost:8000", token = process.env.AI_ENGINE_TOKEN || "", fetchImpl = fetch } = {}) {
+/**
+ * POST with no deadline of its own: Node's built-in fetch gives up when a response hasn't started
+ * within 5 minutes ("fetch failed"), whatever AbortSignal says, and the engine answers an analysis
+ * only when it is done. Only init.signal ends the request. Returns { ok, status, json() } like fetch.
+ */
+export function longFetch(url, init = {}) {
+  return new Promise((resolve, reject) => {
+    const target = new URL(url);
+    const transport = target.protocol === "https:" ? https : http;
+    const req = transport.request(target, { method: init.method || "GET", headers: init.headers, timeout: 0 }, (res) => {
+      const chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("error", reject);
+      res.on("end", () => {
+        const text = Buffer.concat(chunks).toString("utf8");
+        resolve({
+          ok: res.statusCode >= 200 && res.statusCode < 300,
+          status: res.statusCode,
+          json: async () => JSON.parse(text),
+        });
+      });
+    });
+    const abort = () => {
+      const reason = init.signal?.reason;
+      req.destroy(reason instanceof Error ? reason : Object.assign(new Error("aborted"), { name: "AbortError" }));
+    };
+    if (init.signal?.aborted) return abort();
+    init.signal?.addEventListener("abort", abort, { once: true });
+    req.on("error", reject);
+    req.on("close", () => init.signal?.removeEventListener("abort", abort));
+    req.end(init.body);
+  });
+}
+
+export function createAnalysisClient({ baseUrl = process.env.AI_ENGINE_URL || "http://localhost:8000", token = process.env.AI_ENGINE_TOKEN || "", fetchImpl = longFetch } = {}) {
   async function post(path, body, timeoutMs) {
     let res;
     try {

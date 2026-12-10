@@ -75,7 +75,10 @@ export default function RecordingTab({ detail, seek, onChanged }) {
           <Trash2 size={20} />
         </span>
         <p className="font-bold">The recording was deleted</p>
-        <p className="mt-1 text-sm text-base-content/70">Scores, the transcript and the analysis are still available.</p>
+        <p className="mt-1 text-sm text-base-content/70">
+          Scores, the transcript and the analysis are still available.
+          {recording.retentionDays > 0 && ` Recordings are deleted by a recruiter, or automatically ${recording.retentionDays} days after the interview.`}
+        </p>
       </div>
     );
   }
@@ -199,6 +202,7 @@ export default function RecordingTab({ detail, seek, onChanged }) {
       </div>
       <p className="text-xs text-base-content/70">
         Links work for {Math.round(recording.expiresInSec / 60)} minutes. Reload the page for fresh ones. Candidates agreed to the recording before the interview.
+        {recording.deletesOn && ` It is deleted automatically on ${new Date(recording.deletesOn).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}; the scores and transcript stay.`}
       </p>
     </div>
   );

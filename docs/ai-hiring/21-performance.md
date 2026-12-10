@@ -29,7 +29,7 @@ It runs the same app as a **production build**. Nothing compiles while you click
 - The build goes to `.next-prod`, so it never touches a running `npm run dev`. Both want port 8085, so stop one before starting the other.
 - Use `npm run dev` while you are editing code (changes show at once), and `npm run serve` for using, demoing and testing the product.
 - The hiring worker is still started by the web server, in both modes (see 20).
-- A fast local run is not a deployment, so the script keeps two development conveniences that production switches off: `SERVICE_CONTROL=true` (the Setup guide can start and stop the other programs) and `EMAIL_OUTBOX=local` (with no `MAILGUN_API_KEY`, emails go to `.storage/outbox` instead of failing). Set either yourself to override. A real `MAILGUN_API_KEY` always sends real email.
+- A fast local run is not a deployment, so the script keeps a development convenience that production switches off: `SERVICE_CONTROL=true` (the Setup guide can start and stop the other programs). Set it yourself to override. (It used to set `EMAIL_OUTBOX=local` too; since 9 Dec 2026 an email that can't be sent is always saved under `outbox/`, see 08.)
 
 ## 3. What makes `npm run dev` itself faster
 
@@ -56,9 +56,13 @@ Tried and dropped: `next dev --turbo` (Turbopack). The first sign-in compile was
 | `DEV_WARMUP` | `npm run dev` | `false` turns the warm-up off |
 | `QUERY_DEVTOOLS` | `npm run dev` | `true` shows the React Query panel |
 | `NEXT_DIST_DIR` | build and start | build folder (default `.next`; `npm run serve` uses `.next-prod`) |
-| `EMAIL_OUTBOX` | web, worker | `local` keeps the outbox when there is no Mailgun key, even in production |
 | `SERVICE_CONTROL` | web | see 20 |
 | `DB_IDLE_TIMEOUT` | web, worker | seconds an unused database connection stays open (default 600; see §8) |
+| `EMOTION_MAX_AUDIO_SEC` | ai-engine | seconds of answer audio the tone-of-voice model hears per interview (default 60; `0` = all of it; see §9) |
+| `EMOTION_WINDOW_SEC` | ai-engine | length of each window it hears (default 4) |
+| `EMOTION_QUANTIZE` | ai-engine | `false` keeps the model in float32 (default: int8, about 1.4x faster) |
+| `RECORDING_RETENTION_DAYS` | worker, web | days an interview recording is kept after the interview ended (default 90; `0` = forever; see §10) |
+| `PRELOAD_MODELS` | ai-engine | models loaded in the background at start-up (default `emotion`; empty = load on first use) |
 
 ## 6. Checked
 
@@ -130,7 +134,60 @@ region as the server, or fewer queries per route, is the next step.
 `npm run perf:navigation` repeats the measurement (needs `RAASTA_EMAIL` and `RAASTA_PASSWORD`; reads only).
 Tests: `tests/hiring/client-cache.test.js`.
 
-## 9. Caching on the sales screens (10 Dec 2026)
+## 9. Interview processing after the call (9 Dec 2026)
+
+**How the media travels.** The candidate's browser sends two things while the interview runs:
+
+1. Live microphone audio for the conversation: the mic is downsampled in the browser to 16 kHz, 16-bit mono PCM and sent as 40 ms frames over the WebSocket to the interview engine (port 8090), which transcribes it and answers with the interviewer's voice. This path is not recorded by the server and is not part of the processing below.
+2. The recording, over HTTPS: two `MediaRecorder`s (audio only, Opus WebM; and camera + mic, VP8/Opus WebM, 640×360) cut a part every 10 s, and the in-browser camera tracker sends a batch of numbers (head pose, gaze, expressions; never images) every 15 s. Each part is a `POST /api/interview/[token]/upload` into storage under `recordings/{id}/{audio|video|behavior}/{n}`. The last part of each kind is marked final, which queues `assemble-recording` for that kind.
+
+**After the call**, the worker joins the parts with ffmpeg (`-c copy`, no re-encoding), then `analyse-interview` decodes the audio for pace and fluency (Node), summarises the camera track for eye contact and expressions (Node), asks the AI engine for tone of voice, and `finalize-candidate` writes the scores and the summary.
+
+**What was slow, measured** on a 6-minute synthetic interview (12 answers, 300 s of answer audio) on the 4-thread laptop:
+
+| Step | Before | After |
+|---|---|---|
+| join audio / video parts | 0.3 s / 1.0 s | same |
+| decode audio + voice metrics | 1.2 s | same |
+| tone of voice (AI engine) | 179 s; the first call after a restart failed after 300 s | 16–19 s |
+| start of the analysis | up to 30 s after the recording was joined, and only after the video was joined too | as soon as the audio is joined |
+
+**Changes**
+
+- Tone of voice: the model is ~0.4 s of CPU per second of audio, so it no longer hears every second. Each answer is cut into 4 s windows and, past `EMOTION_MAX_AUDIO_SEC` (60 s) in total, an evenly spread sample of them is used: every answer at least one window, longer answers more. Answers are still weighted by their full length (`services/ai-engine/core/emotion.py`).
+- The model's weights are int8 (`EMOTION_QUANTIZE`), and it is loaded in the background when the AI engine starts (`PRELOAD_MODELS`), so the first interview after a restart doesn't pay ~16 s of loading (or a 1.2 GB first download).
+- **Fixed:** the classifier layers of the default emotion checkpoint (`classifier.dense`, `classifier.out_proj`) were not loaded, because the code used a model class with a different head. Its predictions were random. `core/models.py` now loads it with a matching mean-pool head; checkpoints saved as `Wav2Vec2ForSequenceClassification` still load as before.
+- **Fixed:** Node's `fetch` gives up when a response hasn't started within 5 minutes, whatever the timeout says, so a long analysis always failed. The analysis client now uses a plain HTTP request that only its own timeout ends (`longFetch` in `libs/interview/analysis-client.js`).
+- The analysis starts when the audio is joined: `assemble-recording` queues it straight away, and it doesn't wait for the video when it doesn't read it (a camera track exists and facial expressions are off). The 30 s checks remain as the fallback.
+- Tone of voice is requested first and runs in the AI engine while the voice metrics run in the worker.
+- The browser uploads behaviour and audio parts before waiting video parts, and the video is recorded at 500 kbit/s instead of 1 Mbit/s (640×360 looks the same), so a slow connection delays only the video.
+
+**Result:** from the last audio part arriving to the analysis being stored is about 20 s for a 6-minute interview (most of it tone of voice), then the final score and summary.
+
+Tests: `tests/hiring/analysis-pipeline.test.js` (early start, tone of voice first), `tests/hiring/interview-room.test.js` (upload order), `services/ai-engine/tests/test_emotion.py` (windows, sampling budget).
+
+## 10. Recording storage (9 Dec 2026)
+
+**Where.** Every file goes through `libs/hiring/storage.js`: `STORAGE_DRIVER=local` writes to `STORAGE_LOCAL_DIR` on the server's disk (development, or one server), `s3` to a private bucket on AWS S3, Cloudflare R2 or MinIO (production). The web server, the worker and the AI engine must all use the same one. Recruiters play recordings through signed links that expire; the bucket stays private. The database holds only the keys, scores, transcripts and analysis. With a shared database (Neon) and `local` storage, files made on one machine are missing on the others, so a team should share one bucket.
+
+```
+recordings/{interviewId}/audio.webm, video.webm     joined recording (playback and analysis)
+recordings/{interviewId}/behavior/{n}.json          camera numbers (no images), read by the analysis
+recordings/{interviewId}/{audio,video}/{n}.webm     10 s parts from the browser, only until they are joined
+resumes/{jobId}/{uuid}.pdf
+```
+
+**Size.** At 500 kbit/s video a 20-minute interview is roughly 90–100 MB (video ~80 MB, the audio-only copy 5–20 MB depending on the browser, camera numbers ~1 MB).
+
+**Parts are deleted once joined.** They used to stay, so every interview was stored twice. The `assemble-recording` job (queued by the final part) now deletes the parts it joined after the joined file is saved (`assembleRecording(..., { cleanUp: true })`). A failed join keeps them, so Re-analyse can try again; the analysis's own join never deletes. A part that arrives after the join (a final part sent again because its reply was lost) has no WebM header: it is deleted and the joined file kept. Measured on the 6-minute recording of §9: 99 MB stored before, 50 MB after.
+
+**Old recordings are deleted automatically.** Every worker sweep (15 min) deletes up to 25 recordings of interviews that ended more than `RECORDING_RETENTION_DAYS` ago (default 90; `0` keeps them forever), exactly like a recruiter's "Delete recording": all files under `recordings/{id}/` go, the status becomes `deleted`, and the scores, transcript and analysis stay. Interviews still in progress or being analysed are skipped, and one whose files couldn't all be deleted is tried again at the next sweep (`libs/hiring/recording-retention.js`). The Recording tab says when each recording will be deleted. Mention the period in the privacy notice candidates see.
+
+**Not covered yet:** deleting a job or candidate doesn't delete their resume or recordings from storage. Turn on bucket versioning (or backups) so a deletion by mistake can be undone for a few days.
+
+Tests: `tests/hiring/recording-retention.test.js`, and the clean-up cases in `tests/hiring/analysis-pipeline.test.js`.
+
+## 11. Caching on the sales screens (10 Dec 2026)
 
 The sales screens fetched with `useEffect` and kept nothing, as the recruiter screens did before §8: every visit showed a
 spinner and asked again. They now use the same browser cache (TanStack Query, no new dependencies); the server-side

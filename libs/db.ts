@@ -38,13 +38,28 @@ export const db = drizzle(client, { schema });
  * Opens a few connections ahead of the first requests (called once when the server starts), so the first
  * screens don't each wait for a new connection. Errors are ignored: a real request reports them.
  */
-export async function warmDatabase(connections = 3) {
+export async function warmDatabase(connections = WARM_CONNECTIONS) {
   try {
     await Promise.all(Array.from({ length: connections }, () => client`SELECT 1`));
     return true;
   } catch {
     return false;
   }
+}
+
+// A screen asks for 6 to 8 things at once, each on its own connection; a new connection to a cloud
+// database costs 1 to 2 s. Keep this many open (docs/ai-hiring/21 §11).
+const WARM_CONNECTIONS = 6;
+// Neon suspends a database after 5 idle minutes, and waking it costs about 6 s on the next click.
+const KEEP_AWAKE_MS = 4 * 60 * 1000;
+
+/** Keep a cloud database awake (and the warm connections open) while this server runs. Off for a local database or with DB_KEEP_AWAKE=false. */
+export function keepDatabaseAwake(env = process.env) {
+  const g = globalThis as unknown as { dbKeepAwake?: ReturnType<typeof setInterval> };
+  if (g.dbKeepAwake || env.DATABASE_SSL === 'false' || env.DB_KEEP_AWAKE === 'false') return false;
+  g.dbKeepAwake = setInterval(() => { warmDatabase(); }, KEEP_AWAKE_MS);
+  g.dbKeepAwake.unref?.();
+  return true;
 }
 
 // Test the database connection

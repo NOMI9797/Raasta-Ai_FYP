@@ -22,6 +22,7 @@ os.environ.update({
     "STORAGE_LOCAL_DIR": str(_STORAGE),
     "MODEL_CACHE_DIR": str(_MODELS),
     "FACE_ANALYSIS_ENABLED": "false",
+    "PRELOAD_MODELS": "",
 })
 
 from fastapi.testclient import TestClient  # noqa: E402

@@ -554,7 +554,7 @@ function ChartSkeleton({ rows = 4 }) {
 
 // TEMPORARY: sample figures to preview the Hiring funnel and Candidate pipeline charts with data.
 // Set SAMPLE_HIRING_CHARTS to false (or delete this block) to show the real numbers again.
-const SAMPLE_HIRING_CHARTS = true;
+const SAMPLE_HIRING_CHARTS = false;
 const SAMPLE_FUNNEL = { applied: 120, shortlisted: 48, interviewed: 22, final: 9 };
 const SAMPLE_PIPELINE = { unscreened: 34, waitingForShortlist: 18, interviewing: 12, awaitingDecision: 7, hired: 5, expiredInvites: 3 };
 

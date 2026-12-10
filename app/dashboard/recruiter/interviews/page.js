@@ -12,7 +12,7 @@ import { SAMPLE_INTERVIEWS as SAMPLE } from "@/components/hiring/sampleInterview
 // Sample interviews (components/hiring/sampleInterviews.js) to preview the table while there are no real ones;
 // each opens a made-up interview page.
 // Set SAMPLE_INTERVIEWS to false (or delete this block) to show the real interviews again.
-const SAMPLE_INTERVIEWS = true;
+const SAMPLE_INTERVIEWS = false;
 function SampleBadge() {
   return <span className="badge badge-sm border-warning/30 bg-warning/10 font-semibold text-warning">Sample data</span>;
 }

@@ -5,9 +5,12 @@ import { candidates, jobs } from "@/libs/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { CANDIDATE_STATUS } from "@/libs/hiring/statuses";
 import { getHiringConfig } from "@/libs/hiring/config";
-import { enqueue } from "@/libs/hiring/queue";
+import { queueScreening } from "@/libs/hiring/screening-queue";
 import { notify, NOTIFICATION_TYPES } from "@/libs/notifications";
 import { putObject, deleteObject } from "@/libs/hiring/storage";
+import { rateLimit } from "@/libs/hiring/rate-limit";
+import { APPLY_RATE_LIMIT, applyRateKey, clientAddress, readApplyFields } from "@/libs/hiring/apply-guard";
+import { jobHref } from "@/libs/hiring/job-tabs";
 import {
   RESUME_TYPES,
   resumeExtension,
@@ -52,10 +55,9 @@ export async function POST(request, { params }) {
     }
 
     const formData = await request.formData();
-    const name = formData.get("name")?.toString().trim();
-    const email = formData.get("email")?.toString().trim().toLowerCase();
-    const linkedinUrl = formData.get("linkedinUrl")?.toString().trim() || null;
-    const coverNote = formData.get("coverNote")?.toString().trim() || null;
+    const read = readApplyFields(formData);
+    if (read.error) return NextResponse.json({ error: read.error }, { status: 400 });
+    const { name, email, linkedinUrl, coverNote, source } = read.fields;
     const resumeFile = formData.get("resume");
     const hasResume = resumeFile && typeof resumeFile.arrayBuffer === "function" && resumeFile.size > 0;
 
@@ -84,6 +86,16 @@ export async function POST(request, { params }) {
       .where(sameApplicant(job.id, email))
       .limit(1);
     if (existing) return duplicateResponse();
+
+    // Public form: a limit per address keeps scripts from flooding resume storage and the AI screening.
+    // Only applications that would be accepted count; a typo or a duplicate doesn't use up the allowance.
+    const limited = await rateLimit(applyRateKey(clientAddress(request.headers)), APPLY_RATE_LIMIT);
+    if (!limited.allowed) {
+      return NextResponse.json(
+        { error: "Too many applications from this connection. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(limited.retryAfterSec) } }
+      );
+    }
 
     let resumeKey = null;
     let resumeUrl = null;
@@ -128,6 +140,8 @@ export async function POST(request, { params }) {
           resumeUrl,
           resumeKey,
           parsedData,
+          // Which job post the applicant came through (?src= on the apply link); "direct" otherwise
+          source,
           status: CANDIDATE_STATUS.NEW,
         })
         .returning();
@@ -142,7 +156,8 @@ export async function POST(request, { params }) {
     // Screening is asynchronous; a queue outage must not lose the application
     if (getHiringConfig(job).autoScreen) {
       try {
-        await enqueue("screen-candidate", { candidateId: candidate.id });
+        // Marks fit_analysis.queuedAt too; an application the queue never got is picked up by the worker's sweep
+        await queueScreening([candidate.id]);
       } catch (error) {
         console.error("Failed to queue screening:", error?.message);
       }
@@ -153,7 +168,7 @@ export async function POST(request, { params }) {
       type: NOTIFICATION_TYPES.NEW_APPLICATION,
       title: `New application for ${job.title}`,
       body: `${name} applied${hasResume ? " with a resume" : ""}.`,
-      link: `/dashboard/recruiter/jobs/${job.id}/candidates`,
+      link: jobHref(job.id, "screening"),
     });
 
     return NextResponse.json({
