@@ -10,6 +10,7 @@ export default function MeetingsPage() {
     <SalesPageShell
       title="Meetings"
       icon={CalendarCheck}
+      bare
       activeSection="sales-meetings"
       summary="Calls leads agreed to, from every campaign: times offered, booked meetings and how they went."
     >

@@ -130,3 +130,43 @@ region as the server, or fewer queries per route, is the next step.
 `npm run perf:navigation` repeats the measurement (needs `RAASTA_EMAIL` and `RAASTA_PASSWORD`; reads only).
 Tests: `tests/hiring/client-cache.test.js`.
 
+## 9. Caching on the sales screens (10 Dec 2026)
+
+The sales screens fetched with `useEffect` and kept nothing, as the recruiter screens did before §8: every visit showed a
+spinner and asked again. They now use the same browser cache (TanStack Query, no new dependencies); the server-side
+changes of §8 (connections kept open, the signed-in user kept 30 s) already applied to the sales APIs.
+
+- **One place** (`components/sales/salesQueries.js`): `salesKeys.*`, fresh for 30 s (`SALES_STALE_MS`; 5 minutes for which
+  search engine or research provider is set up), and `useSalesData(key, url)`, used like `useState`:
+  `[data, setData, reload, query]`. `setData` changes the cached copy, so an approved item, a written message or a
+  researched company is still right when you come back.
+- **Cached screens**: Campaigns (each campaign's numbers), a campaign's workspace (summary, Find, Research, Messages,
+  Outreach, Conversations, Meetings, Results, Activity), Inbox and an open conversation, Meetings, Approvals (and the agents
+  working), Knowledge base. Find, Research and LinkedIn outreach share one entry for a campaign's leads
+  (`salesKeys.campaignLeads`), so the three steps make one request. The Inbox's campaign filter uses the Campaigns page's
+  cached list. Polling stays where it was (Inbox 20 s, an open conversation 15 s, a campaign 10 s while its agent works and
+  30 s otherwise, the agents working 15 s) as the query's `refetchInterval`.
+- **After a change**: the sales screens save in many places, so instead of a refresh call at each,
+  `MarkSalesStale` (mounted once in `components/QueryProvider.js`) notices any successful POST, PUT, PATCH or DELETE to
+  `/api/sales`, `/api/campaigns`, `/api/agents`, `/api/leads` or `/api/linkedin` and marks the sales cache, the campaign
+  list and the sales analytics out of date **without reloading anything**. The screen on display refreshes itself as
+  before (its own reload, or the campaign page's `refreshKey`, read through `useReloadOn`); another screen opened later
+  shows its cached data at once and asks again in the background. A refresh never resets a message being edited: a draft
+  is only reset when its message actually changed (the cache keeps unchanged objects as they were).
+- Not cached: the meeting settings form and the agent launch form (edited copies, opened rarely).
+- The cache is emptied on sign-out and when another account signs in (§8).
+
+### After (`npm run dev`, same machine and database, Nomi's account)
+
+| | First visit | Revisit |
+|---|---|---|
+| Campaigns | 2.3 s | 125 ms, no request |
+| Inbox | 1.5 s | 66 ms, no request |
+| Meetings | 2.4 s | 63 ms, no request |
+| Approvals | 1.3 s | 50 ms, no request |
+| Knowledge base | 1.2 s | 60 ms, no request |
+| A campaign's 9 tabs, second time round | 0.3 to 5.8 s the first time | no request (only the summary's own 30 s refresh) |
+
+Before, every one of these visits made its requests again and showed a spinner for the whole API time (1 to 2.4 s each).
+`npm run perf:navigation:sales` repeats the measurement (needs `RAASTA_EMAIL` and `RAASTA_PASSWORD`; reads only).
+Tests: `tests/sales/client-cache.test.js` (`npm run test:sales:cache`).

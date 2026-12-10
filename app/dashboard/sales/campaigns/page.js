@@ -10,6 +10,7 @@ export default function SalesCampaignsPage() {
     <SalesPageShell
       title="Campaigns"
       icon={Target}
+      bare
       activeSection="sales-campaigns"
       summary="A campaign is who you want to reach and where. Open one to work through its steps, by hand or with the agent."
     >

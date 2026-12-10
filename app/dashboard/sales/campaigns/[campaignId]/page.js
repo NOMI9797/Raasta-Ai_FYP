@@ -3,7 +3,8 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, RefreshCw } from "lucide-react";
+import { ArrowRight, Info, RefreshCw } from "lucide-react";
+import { CONTROL, CONTROL_OFF, CONTROL_ON } from "@/components/ui/dashboard";
 import DashboardShell from "@/components/layout/DashboardShell";
 import { PageSpinner, useSalesAccess } from "@/components/sales/SalesPageShell";
 import CampaignHeader, { PlatformTabs, WorkspaceTabs, campaignPlatforms } from "@/components/sales/workspace/CampaignHeader";
@@ -12,6 +13,7 @@ import ActivityFeed from "@/components/sales/workspace/ActivityFeed";
 import { AgentBanner, AgentLaunchModal } from "@/components/sales/workspace/CampaignAgent";
 import { rememberCampaign } from "@/components/sales/workspace/StepRedirect";
 import useRefreshAfterChanges from "@/components/sales/workspace/useRefreshAfterChanges";
+import { salesKeys, useSalesData } from "@/components/sales/salesQueries";
 import CampaignLeadsTable from "@/components/sales/CampaignLeadsTable";
 import LinkedInImport from "@/components/sales/find/LinkedInImport";
 import JobBoardSearch from "@/components/sales/find/JobBoardSearch";
@@ -46,7 +48,7 @@ function StepContent({ tab, campaign, platform, onDataChanged, refreshKey }) {
       );
     case "research":
       return platform === "linkedin" ? (
-        <div className="h-[75vh] min-h-[32rem] overflow-hidden rounded-xl border border-base-300">
+        <div className="h-[75vh] min-h-[32rem] overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-[0_1px_2px_rgba(16,24,40,0.04)] [[data-theme=reachly-dark]_&]:bg-base-200">
           <CampaignWorkspace key={campaign.id} campaign={campaign} sourceFilter="linkedin" embedded />
         </div>
       ) : (
@@ -83,13 +85,19 @@ function Workspace({ campaignId }) {
   const searchParams = useSearchParams();
   const { updateCampaign } = useCampaigns();
 
-  const [summary, setSummary] = useState(null);
-  const [notFound, setNotFound] = useState(false);
   const [launching, setLaunching] = useState(false);
   const [editing, setEditing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0); // overview and activity re-read
   const [dataKey, setDataKey] = useState(0); // step tabs re-read (only when you ask, so nothing jumps while you edit)
   const seenCounts = useRef(null);
+
+  // The campaign's summary, cached (docs/ai-hiring/21 §9): coming back shows it at once and refreshes it.
+  // Every 10 s while the agent works (every 30 s otherwise) for what happens elsewhere.
+  const [summary, , reloadSummary, summaryQuery] = useSalesData(salesKeys.campaignSummary(campaignId), `/api/sales/campaigns/${campaignId}/summary`, {
+    enabled: ready && Boolean(campaignId),
+    refetchInterval: (query) => (query.state.data?.agent?.active ? 10000 : 30000),
+  });
+  const notFound = summaryQuery.error?.status === 404;
 
   const tab = getCampaignTab(searchParams.get("tab"))?.key || "overview";
   const campaign = summary?.campaign;
@@ -97,37 +105,18 @@ function Workspace({ campaignId }) {
   const platformParam = searchParams.get("platform");
   const platform = platforms.includes(platformParam) ? platformParam : platforms[0];
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/sales/campaigns/${campaignId}/summary`);
-      if (res.status === 404) {
-        setNotFound(true);
-        return;
-      }
-      const json = await res.json();
-      if (res.ok) setSummary(json);
-    } catch {
-      // keep what's on screen; the next refresh tries again
-    }
-  }, [campaignId]);
-
-  useEffect(() => {
-    if (ready) load();
-  }, [ready, load]);
+  // Re-read now (after a change); a failed read keeps what's on screen and the next refresh tries again
+  const load = useCallback(() => {
+    reloadSummary().catch(() => {});
+  }, [reloadSummary]);
 
   useEffect(() => {
     if (campaignId) rememberCampaign(campaignId);
   }, [campaignId]);
 
-  // Stay in sync: right after you change something on any tab, and every 10 s while the agent works
-  // (every 30 s otherwise) for what happens elsewhere
+  // Stay in sync right after you change something on any tab (the timer is the query's refetchInterval)
   useRefreshAfterChanges(ready ? load : null);
   const agentActive = Boolean(summary?.agent?.active);
-  useEffect(() => {
-    if (!ready) return undefined;
-    const timer = setInterval(load, agentActive ? 10000 : 30000);
-    return () => clearInterval(timer);
-  }, [ready, load, agentActive]);
 
   // While the agent works: has the campaign changed since this step was opened? The step is not
   // re-read by itself (that would throw away an edit in progress); a banner offers to show the changes.
@@ -164,9 +153,9 @@ function Workspace({ campaignId }) {
   if (notFound) {
     return (
       <div className="mx-auto max-w-lg p-10 text-center">
-        <p className="text-lg font-semibold">Campaign not found</p>
-        <p className="mt-1 text-sm text-base-content/60">It may have been deleted, or it belongs to someone else.</p>
-        <Link href={CAMPAIGNS_PATH} className="btn btn-primary btn-sm mt-4">All campaigns</Link>
+        <p className="text-lg font-bold tracking-tight">Campaign not found</p>
+        <p className="mt-1 text-sm text-base-content/70">It may have been deleted, or it belongs to someone else.</p>
+        <Link href={CAMPAIGNS_PATH} className={`${CONTROL} ${CONTROL_ON} mt-4`}>All campaigns</Link>
       </div>
     );
   }
@@ -178,7 +167,7 @@ function Workspace({ campaignId }) {
   const isStep = stepIndex >= 0;
 
   return (
-    <div className="max-w-7xl space-y-5 p-4 md:p-6">
+    <div className="w-full space-y-6 p-4 md:p-6">
       <CampaignHeader
         summary={summary}
         activeTab={tab}
@@ -192,16 +181,22 @@ function Workspace({ campaignId }) {
       <WorkspaceTabs activeTab={tab} badges={summary.badges} onSelect={(t) => select(t)} />
 
       {!summary.ownedByYou && (
-        <div role="note" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-2.5 text-sm">
-          This campaign belongs to <span className="font-semibold">{summary.owner || "another user"}</span>. As an admin you can see its numbers,
-          agent and timeline; the work in its steps (leads, messages, sending) is done by its owner.
+        <div
+          role="note"
+          className="flex items-center gap-2.5 rounded-xl border border-base-300 bg-base-100 px-4 py-2.5 text-sm text-base-content/80 [[data-theme=reachly-dark]_&]:bg-base-200"
+        >
+          <Info className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            This campaign belongs to <span className="font-semibold">{summary.owner || "another user"}</span>. As an admin you can see its numbers,
+            agent and timeline; the work in its steps (leads, messages, sending) is done by its owner.
+          </span>
         </div>
       )}
 
       {isStep && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="max-w-2xl text-sm text-base-content/65">
+            <p className="max-w-3xl text-sm text-base-content/70">
               <span className="font-semibold text-base-content">Step {tabInfo.step}: {tabInfo.label}.</span> {tabInfo.summary}
             </p>
             {PLATFORM_TABS.includes(tab) && <PlatformTabs platforms={platforms} value={platform} onChange={setPlatform} counts={summary.byPlatform} />}
@@ -229,8 +224,8 @@ function Workspace({ campaignId }) {
       )}
 
       {tab === "activity" && (
-        <section className="rounded-xl border border-base-300 bg-base-100 p-5 shadow-sm">
-          <p className="mb-4 text-sm text-base-content/65">{tabInfo.summary}</p>
+        <section className="rounded-2xl border border-base-300 bg-base-100 p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] [[data-theme=reachly-dark]_&]:bg-base-200">
+          <p className="mb-4 text-sm text-base-content/70">{tabInfo.summary}</p>
           <ActivityFeed campaignId={campaign.id} refreshKey={refreshKey} live={agentActive} />
         </section>
       )}
@@ -243,7 +238,7 @@ function Workspace({ campaignId }) {
 
       {isStep && nextStep && (
         <div className="flex justify-end border-t border-base-300 pt-4">
-          <button type="button" className="btn btn-sm btn-outline gap-1 !normal-case" onClick={() => select(nextStep.key)}>
+          <button type="button" className={`${CONTROL} ${CONTROL_OFF}`} onClick={() => select(nextStep.key)}>
             Next: {nextStep.step}. {nextStep.label} <ArrowRight className="h-4 w-4" />
           </button>
         </div>

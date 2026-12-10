@@ -6,19 +6,11 @@ import SalesRunCard from "@/components/sales/agent/SalesRunCard";
 import SalesApprovals from "@/components/sales/agent/SalesApprovals";
 import { CAMPAIGN_STEPS } from "@/libs/sales/stages";
 import ActivityFeed from "./ActivityFeed";
+import { CONTROL, CONTROL_OFF, CONTROL_ON } from "@/components/ui/dashboard";
+import { WorkspacePanel } from "@/components/ui/workspace";
 
-export function Panel({ title, icon: Icon, action, children, id }) {
-  return (
-    <section id={id} className="scroll-mt-4 rounded-xl border border-base-300 bg-base-100 shadow-sm">
-      <header className="flex items-center gap-2 border-b border-base-200 px-5 py-3">
-        {Icon && <Icon className="h-4 w-4 text-base-content/50" />}
-        <h2 className="flex-1 text-sm font-semibold">{title}</h2>
-        {action}
-      </header>
-      <div className="p-5">{children}</div>
-    </section>
-  );
-}
+// The workspace panel shared with the job workspace (components/ui/workspace.js)
+export const Panel = WorkspacePanel;
 
 /** What the agent would do, when it is off: the same steps, with sending gated by the mode. */
 function AgentOff({ lastRun, onLaunch }) {
@@ -29,17 +21,17 @@ function AgentOff({ lastRun, onLaunch }) {
         answers replies from your knowledge base and books meetings. Everything it does lands in the same tabs you use by hand.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-lg border border-base-300 p-3">
+        <div className="rounded-xl border border-base-300 bg-base-200/40 p-4 [[data-theme=reachly-dark]_&]:bg-base-300/20">
           <p className="flex items-center gap-1.5 text-sm font-semibold"><ShieldCheck className="h-4 w-4 text-primary" /> Semi-auto</p>
           <p className="mt-1 text-xs text-base-content/60">Prepares everything on its own, and asks you before anything is sent to a lead.</p>
         </div>
-        <div className="rounded-lg border border-base-300 p-3">
+        <div className="rounded-xl border border-base-300 bg-base-200/40 p-4 [[data-theme=reachly-dark]_&]:bg-base-300/20">
           <p className="flex items-center gap-1.5 text-sm font-semibold"><Bot className="h-4 w-4 text-primary" /> Auto</p>
           <p className="mt-1 text-xs text-base-content/60">Also sends on its own, within your daily limits. Risky replies still come to you.</p>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn btn-primary btn-sm gap-1" onClick={onLaunch}><Play className="h-4 w-4" /> Start the agent</button>
+        <button type="button" className={`${CONTROL} ${CONTROL_ON}`} onClick={onLaunch}><Play className="h-4 w-4" /> Start the agent</button>
         {lastRun && (
           <span className="text-xs text-base-content/55">
             Last run {lastRun.status === "completed" ? "finished" : "stopped"} {new Date(lastRun.completedAt || lastRun.createdAt).toLocaleDateString([], { day: "numeric", month: "short" })}.
@@ -95,8 +87,8 @@ export default function CampaignOverview({ summary, stepLabels, refreshKey, onCh
   }, [onChanged]);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="min-w-0 space-y-5">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="min-w-0 space-y-6">
         {run ? (
           <SalesRunCard run={run} stepLabels={stepLabels} onChanged={onChanged} onOpenApprovals={() => document.getElementById("approvals")?.scrollIntoView({ behavior: "smooth" })} />
         ) : (
@@ -112,11 +104,11 @@ export default function CampaignOverview({ summary, stepLabels, refreshKey, onCh
         )}
       </div>
 
-      <div className="space-y-5">
+      <div className="space-y-6">
         <Panel title="Steps" icon={CheckCircle2}>
           <StepProgress counts={counts} onSelect={onSelect} />
         </Panel>
-        <Panel title="Recent activity" icon={History} action={<button type="button" className="btn btn-ghost btn-xs" onClick={() => onSelect("activity")}>All</button>}>
+        <Panel title="Recent activity" icon={History} action={<button type="button" className={`${CONTROL} ${CONTROL_OFF} h-8 px-3`} onClick={() => onSelect("activity")}>All</button>}>
           <ActivityFeed campaignId={campaign.id} compact refreshKey={refreshKey} live={Boolean(run)} />
         </Panel>
       </div>

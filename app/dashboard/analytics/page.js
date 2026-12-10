@@ -4,56 +4,41 @@ import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { RefreshCw, Filter, Briefcase, Target, BarChart3 } from "lucide-react";
+import { AlertCircle, RefreshCw, Filter, Briefcase, Target } from "lucide-react";
 import DashboardShell from "@/components/layout/DashboardShell";
-import PageHeader from "@/components/ui/PageHeader";
+import { CONTROL, CONTROL_OFF, SELECT } from "@/components/ui/dashboard";
 import StatsDashboard from "@/app/dashboard/statistics/components/StatsDashboard";
 import { useGlobalStats, useCampaignStats } from "@/app/dashboard/campaigns/hooks/useStats";
 import { statsKeys } from "@/app/dashboard/campaigns/hooks/queryKeys";
 import HiringAnalytics from "./components/HiringAnalytics";
 
-function SalesAnalytics() {
-  const [selectedCampaignId, setSelectedCampaignId] = useState(null);
+/** The campaign filter for the Sales view (the campaign list only comes with the unfiltered stats). */
+function CampaignFilter({ value, onChange }) {
+  const globalStatsQuery = useGlobalStats();
+  const campaigns = globalStatsQuery.data?.campaigns || [];
+  return (
+    <label className="inline-flex items-center gap-2">
+      <span className="sr-only">Campaign</span>
+      <Filter className="h-4 w-4 text-base-content/50" aria-hidden="true" />
+      <select className={`${SELECT} w-auto max-w-[16rem]`} value={value || ""} onChange={(e) => onChange(e.target.value || null)}>
+        <option value="">All campaigns</option>
+        {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function SalesAnalytics({ selectedCampaignId }) {
   const globalStatsQuery = useGlobalStats();
   const campaignStatsQuery = useCampaignStats(selectedCampaignId);
   const activeQuery = selectedCampaignId ? campaignStatsQuery : globalStatsQuery;
   const { data, isLoading, error } = activeQuery;
-  // The campaign list only comes with the unfiltered stats
-  const campaigns = globalStatsQuery.data?.campaigns || [];
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-end">
-        <div className="dropdown dropdown-end">
-          <label tabIndex={0} className="btn btn-outline btn-sm gap-2">
-            <Filter className="h-4 w-4" />
-            {selectedCampaignId
-              ? campaigns.find((c) => c.id === selectedCampaignId)?.name || "Campaign"
-              : "All campaigns"}
-          </label>
-          <ul tabIndex={0} className="dropdown-content z-[1] menu p-2 shadow-lg bg-base-100 rounded-box w-64 mt-2 max-h-96 overflow-y-auto">
-            <li>
-              <button onClick={() => setSelectedCampaignId(null)} className={!selectedCampaignId ? "active" : ""}>
-                All campaigns
-              </button>
-            </li>
-            {campaigns.length > 0 && <li className="menu-title"><span>Filter by campaign</span></li>}
-            {campaigns.map((c) => (
-              <li key={c.id}>
-                <button
-                  onClick={() => setSelectedCampaignId(c.id)}
-                  className={selectedCampaignId === c.id ? "active" : ""}
-                >
-                  {c.name}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
       {error && (
-        <div className="alert alert-error" role="alert">
+        <div className="flex items-center gap-2 rounded-2xl border border-error/30 bg-error/[0.06] px-5 py-3 text-sm text-error" role="alert">
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Failed to load analytics: {error.message}</span>
         </div>
       )}
@@ -75,6 +60,7 @@ export default function AnalyticsPage() {
     (isAdmin || modes.includes("sales")) && { id: "sales", label: "Sales", icon: Target },
   ].filter(Boolean);
   const [activeTab, setActiveTab] = useState(null);
+  const [selectedCampaignId, setSelectedCampaignId] = useState(null);
   const tab = tabs.find((t) => t.id === activeTab)?.id || tabs[0]?.id;
 
   useEffect(() => {
@@ -100,39 +86,38 @@ export default function AnalyticsPage() {
 
   return (
     <DashboardShell title="Analytics" activeSection="analytics">
-        <div className="p-4 md:p-6 max-w-7xl space-y-6">
-          <PageHeader
-            icon={BarChart3}
-            title="Analytics"
-            description={tab === "sales" ? "LinkedIn invite performance across your campaigns." : "Applicants, screening and hiring outcomes across your jobs."}
-            actions={
-              <div className="flex flex-wrap items-center gap-3">
-                {tabs.length > 1 && (
-                  <div className="tabs tabs-boxed" role="tablist">
-                    {tabs.map(({ id, label, icon: Icon }) => (
-                      <button
-                        key={id}
-                        role="tab"
-                        aria-selected={tab === id}
-                        className={`tab gap-2 ${tab === id ? "tab-active" : ""}`}
-                        onClick={() => setActiveTab(id)}
-                      >
-                        <Icon className="h-4 w-4" /> {label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <button onClick={refresh} className="btn btn-outline btn-sm gap-2">
-                  <RefreshCw className="h-4 w-4" />
-                  Refresh
+      <div className="w-full space-y-6 p-4 md:p-6">
+        <div className="flex flex-wrap items-center gap-3">
+          {tabs.length > 1 && (
+            <div role="tablist" aria-label="Analytics for" className="inline-flex rounded-xl border border-base-300 bg-base-200/60 p-1 [[data-theme=reachly-dark]_&]:bg-base-300/30">
+              {tabs.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  role="tab"
+                  aria-selected={tab === id}
+                  className={`inline-flex h-8 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors ${tab === id ? "bg-base-100 text-primary shadow-sm [[data-theme=reachly-dark]_&]:bg-base-200" : "text-base-content/60 hover:text-base-content"}`}
+                  onClick={() => setActiveTab(id)}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" /> {label}
                 </button>
-              </div>
-            }
-          />
-
-          {tab === "hiring" && <HiringAnalytics />}
-          {tab === "sales" && <SalesAnalytics />}
+              ))}
+            </div>
+          )}
+          <p className="hidden text-sm text-base-content/60 md:block">
+            {tab === "sales" ? "LinkedIn invite performance across your campaigns." : "Applicants, screening and hiring outcomes across your jobs."}
+          </p>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {tab === "sales" && <CampaignFilter value={selectedCampaignId} onChange={setSelectedCampaignId} />}
+            <button onClick={refresh} className={`${CONTROL} ${CONTROL_OFF}`}>
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              Refresh
+            </button>
+          </div>
         </div>
+
+        {tab === "hiring" && <HiringAnalytics />}
+        {tab === "sales" && <SalesAnalytics selectedCampaignId={selectedCampaignId} />}
+      </div>
     </DashboardShell>
   );
 }

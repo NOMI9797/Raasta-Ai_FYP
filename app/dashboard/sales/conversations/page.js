@@ -11,6 +11,7 @@ export default function InboxPage() {
     <SalesPageShell
       title="Inbox"
       icon={MessagesSquare}
+      bare
       activeSection="sales-inbox"
       summary="Replies from every campaign. The agent answers questions from your knowledge base, offers meeting times and follows up."
     >

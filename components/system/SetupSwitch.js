@@ -18,14 +18,14 @@ export default function SetupSwitch({ current }) {
     { id: "sales", label: "Sales checklist", href: "/dashboard/sales/setup", icon: Target },
   ];
   return (
-    <nav aria-label="Setup guides" className="inline-flex rounded-lg border border-base-300 bg-base-200/60 p-1">
+    <nav aria-label="Setup guides" className="inline-flex rounded-xl border border-base-300 bg-base-200/60 p-1 [[data-theme=reachly-dark]_&]:bg-base-300/30">
       {tabs.map(({ id, label, href, icon: Icon }) => (
         <Link
           key={id}
           href={href}
           aria-current={current === id ? "page" : undefined}
-          className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
-            current === id ? "bg-base-100 font-semibold text-primary shadow-sm" : "text-base-content/70 hover:text-base-content"
+          className={`inline-flex h-8 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
+            current === id ? "bg-base-100 text-primary shadow-sm [[data-theme=reachly-dark]_&]:bg-base-200" : "text-base-content/60 hover:text-base-content"
           }`}
         >
           <Icon className="h-4 w-4" aria-hidden="true" /> {label}

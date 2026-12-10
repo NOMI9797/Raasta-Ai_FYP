@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
+import { MarkSalesStale } from "@/components/sales/salesQueries";
 
 // The devtools panel is a 1.2 MB script that slows every screen in `npm run dev`, so it is opt-in:
 // set QUERY_DEVTOOLS=true in .env.local when you want it. next.config.js turns that into a build-time
@@ -74,6 +75,8 @@ const QueryProvider = ({ children }) => {
   return (
     <QueryClientProvider client={queryClient}>
       <ClearCacheOnAccountChange queryClient={queryClient} />
+      {/* After a save to a sales API, cached sales screens are marked out of date (docs/ai-hiring/21 §9) */}
+      <MarkSalesStale />
       {children}
       {/* React Query DevTools, only when QUERY_DEVTOOLS=true */}
       {ReactQueryDevtools && (

@@ -46,7 +46,7 @@ export default function Sidebar({ collapsed, onToggle, activeSection = "" }) {
             <button
               type="button"
               onClick={onToggle}
-              className="rounded-lg transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              className="rounded-lg transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-300"
               aria-label="Expand sidebar"
               title="Expand sidebar"
             >
@@ -54,12 +54,12 @@ export default function Sidebar({ collapsed, onToggle, activeSection = "" }) {
             </button>
           ) : (
             <>
-              <Link href="/dashboard/home" aria-label="Raasta-AI home" className="rounded-lg focus-visible:outline-primary">
-                <Logo size={30} />
+              <Link href="/dashboard/home" aria-label="Raasta-AI home" className="rounded-lg focus-visible:outline-indigo-300">
+                <Logo size={30} onDark />
               </Link>
               <button
                 onClick={onToggle}
-                className="h-9 w-9 inline-flex items-center justify-center rounded-[10px] text-sidebar-icon hover:bg-sidebar-hover hover:text-sidebar-text transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                className="h-9 w-9 inline-flex items-center justify-center rounded-[10px] text-sidebar-icon hover:bg-sidebar-hover hover:text-sidebar-text transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-300"
                 aria-label="Collapse sidebar"
                 title="Collapse sidebar"
               >
@@ -102,16 +102,16 @@ export default function Sidebar({ collapsed, onToggle, activeSection = "" }) {
                         aria-current={active ? "page" : undefined}
                         title={collapsed ? item.label : undefined}
                         onClick={closeOnMobile}
-                        className={`group relative flex items-center gap-3 rounded-[10px] h-11 text-base transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
+                        className={`group relative flex items-center gap-3 rounded-[10px] h-11 text-base transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-300 ${
                           collapsed ? "justify-center px-0" : "px-3.5"
                         } ${
                           active
-                            ? "bg-sidebar-active-bg text-sidebar-active font-semibold"
-                            : "text-sidebar-text font-medium hover:bg-sidebar-hover"
+                            ? "bg-sidebar-active-bg text-white font-semibold"
+                            : "text-sidebar-text font-medium hover:bg-sidebar-hover hover:text-white"
                         }`}
                       >
-                        {active && <span className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-sidebar-active" aria-hidden="true" />}
-                        <Icon className={`h-5 w-5 flex-shrink-0 ${active ? "text-sidebar-active" : "text-sidebar-icon"}`} aria-hidden="true" />
+                        {active && <span className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-indigo-400" aria-hidden="true" />}
+                        <Icon className={`h-5 w-5 flex-shrink-0 ${active ? "text-sidebar-active" : "text-sidebar-icon group-hover:text-sidebar-text"}`} aria-hidden="true" />
                         {!collapsed && <span className="truncate flex-1">{item.label}</span>}
                         {dot && (
                           <span
@@ -134,7 +134,7 @@ export default function Sidebar({ collapsed, onToggle, activeSection = "" }) {
           {collapsed ? (
             <button
               onClick={onToggle}
-              className="h-11 w-11 inline-flex items-center justify-center rounded-[10px] text-sidebar-icon hover:bg-sidebar-hover hover:text-sidebar-text transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              className="h-11 w-11 inline-flex items-center justify-center rounded-[10px] text-sidebar-icon hover:bg-sidebar-hover hover:text-sidebar-text transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-300"
               aria-label="Expand sidebar"
               title="Expand sidebar"
             >

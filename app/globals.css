@@ -157,17 +157,17 @@ html[data-present="on"] .textarea {
   border-color: var(--fallback-bc, oklch(var(--bc) / 0.3));
 }
 
-/* ---- Sidebar palette: White + Indigo (light), deep navy (dark). Used through the `sidebar-*` Tailwind colours ---- */
+/* ---- Sidebar palette: a dark navy sidebar in both themes. Used through the `sidebar-*` Tailwind colours ---- */
 :root,
 [data-theme="reachly"] {
-  --sidebar-bg: #ffffff;
-  --sidebar-border: #e5e7eb;
-  --sidebar-text: #475467;
-  --sidebar-icon: #667085;
-  --sidebar-active-bg: #efedff;
-  --sidebar-active: #5145e5;
-  --sidebar-hover: #f5f6fa;
-  --sidebar-muted: #858b9a;
+  --sidebar-bg: #0f172a;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-text: #cbd2df;
+  --sidebar-icon: #8d97ab;
+  --sidebar-active-bg: rgba(99, 102, 241, 0.22);
+  --sidebar-active: #c7d2fe;
+  --sidebar-hover: rgba(255, 255, 255, 0.06);
+  --sidebar-muted: #6f7a90;
 }
 [data-theme="reachly-dark"] {
   --sidebar-bg: #111a2e;

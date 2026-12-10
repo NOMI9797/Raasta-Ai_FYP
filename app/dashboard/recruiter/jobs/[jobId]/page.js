@@ -208,7 +208,7 @@ function JobHeader({ summary, activeTab, onSelect, onAgentChanged, onLaunchAgent
         <AgentSwitch agent={summary.agent} onChanged={onAgentChanged} onLaunch={onLaunchAgent} onReview={() => onSelect("overview")} stop={HIRING_STOP} />
       </header>
 
-      <JobFunnel stages={summary.funnel} activeTab={activeTab} onSelect={onSelect} />
+      <JobFunnel stages={summary.funnel} activeTab={activeTab} onSelect={onSelect} label="Hiring funnel" />
     </div>
   );
 }

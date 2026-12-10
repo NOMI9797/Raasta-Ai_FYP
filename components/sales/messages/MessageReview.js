@@ -8,14 +8,16 @@ import { useSearchParams } from "next/navigation";
 import { PLATFORM_KIND, stageHref } from "@/libs/sales/stages";
 import { companyNameOf, jobsOf } from "@/libs/sales/companies";
 import { CONTACT_ROUTE_LABELS, contactRoute } from "@/libs/sales/contact-route";
+import { CONTROL, CONTROL_OFF, CONTROL_ON, IconChip, SURFACE } from "@/components/ui/dashboard";
+import { salesKeys, useSalesData } from "@/components/sales/salesQueries";
 
 const LINKEDIN_MAX = 600;
 
 const STATE = {
-  none: { label: "No message", dot: "bg-base-300", badge: "badge-ghost" },
-  draft: { label: "Draft", dot: "bg-warning", badge: "badge-warning" },
-  approved: { label: "Approved", dot: "bg-success", badge: "badge-success" },
-  sent: { label: "Sent", dot: "bg-primary", badge: "badge-primary" },
+  none: { label: "No message", dot: "bg-base-300", badge: "bg-base-200 text-base-content/70" },
+  draft: { label: "Draft", dot: "bg-warning", badge: "bg-warning/10 text-warning" },
+  approved: { label: "Approved", dot: "bg-success", badge: "bg-success/10 text-success" },
+  sent: { label: "Sent", dot: "bg-primary", badge: "bg-primary/10 text-primary" },
 };
 
 const stateOf = (item) => (item.message ? STATE[item.message.status] ? item.message.status : "draft" : "none");
@@ -33,7 +35,7 @@ const SECTIONS = [
   { value: "email", label: "Email", icon: Mail, hint: "An email address was found" },
   { value: "linkedin", label: "LinkedIn", icon: Linkedin, hint: "No email, but a decision-maker on LinkedIn" },
   { value: "no_contact", label: "No contact", icon: UserX, hint: "Nothing found: no message is written until you add a contact" },
-  { value: "unresearched", label: "Not researched", icon: AlertTriangle, hint: "Research them first (step 3)" },
+  { value: "unresearched", label: "Not researched", icon: AlertTriangle, hint: "Research them first (step 2)" },
 ];
 const sectionOf = (item) => contactRoute(item.lead, item.message) || "unresearched";
 
@@ -66,18 +68,18 @@ function NoContactPanel({ item, onMoved }) {
 
   const searchName = encodeURIComponent(companyNameOf(lead) || "");
   return (
-    <div className="rounded-xl border border-base-300 bg-base-100 p-4 space-y-4">
+    <div className="rounded-2xl border border-base-300 bg-base-100 shadow-[0_1px_2px_rgba(16,24,40,0.04)] [[data-theme=reachly-dark]_&]:bg-base-200 p-5 space-y-4">
       <header>
-        <h3 className="font-semibold flex items-center gap-2">{companyNameOf(lead)} <span className="badge badge-ghost badge-sm gap-1"><UserX className="h-3 w-3" /> No contact</span></h3>
-        <p className="text-xs text-base-content/60">Hiring for: {jobsOf(lead).map((j) => j.title).filter(Boolean).slice(0, 4).join(", ") || "—"}</p>
+        <h3 className="text-[15px] font-bold tracking-tight flex items-center gap-2">{companyNameOf(lead)} <span className="inline-flex items-center gap-1 rounded-full bg-base-200 px-2 py-0.5 text-[11px] font-semibold text-base-content/70 [[data-theme=reachly-dark]_&]:bg-base-300/40"><UserX className="h-3 w-3" /> No contact</span></h3>
+        <p className="text-xs text-base-content/70">Hiring for: {jobsOf(lead).map((j) => j.title).filter(Boolean).slice(0, 4).join(", ") || "—"}</p>
       </header>
 
-      <div className="rounded-lg bg-base-200/60 p-3 text-sm space-y-1.5">
-        <p className="text-xs font-semibold uppercase tracking-wide text-base-content/50">What research found</p>
+      <div className="rounded-xl border border-base-300 bg-base-200/40 p-4 text-sm space-y-1.5 [[data-theme=reachly-dark]_&]:bg-base-300/20">
+        <p className="text-xs font-semibold text-base-content/70">What research found</p>
         {research.website ? (
           <a href={research.website} target="_blank" rel="noopener noreferrer" className="link link-primary flex items-center gap-1.5"><Globe className="h-3.5 w-3.5" /> {research.website.replace(/^https?:\/\//, "")}</a>
         ) : <p className="flex items-center gap-1.5 text-base-content/60"><Globe className="h-3.5 w-3.5" /> No website</p>}
-        {(research.phones || []).map((p) => <p key={p} className="flex items-center gap-1.5"><Phone className="h-3.5 w-3.5" /> {p} <span className="text-xs text-base-content/50">(call or WhatsApp)</span></p>)}
+        {(research.phones || []).map((p) => <p key={p} className="flex items-center gap-1.5"><Phone className="h-3.5 w-3.5" /> {p} <span className="text-xs text-base-content/60">(call or WhatsApp)</span></p>)}
         <p className="text-xs text-base-content/60">No email address and no one on LinkedIn, so nothing was written. Find a contact and move the company:</p>
         <p className="flex flex-wrap gap-3 text-xs">
           <a className="link" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/search?q=${searchName}+email+Pakistan`}>Search the web for its email</a>
@@ -86,17 +88,17 @@ function NoContactPanel({ item, onMoved }) {
       </div>
 
       <div className="space-y-2">
-        <div role="tablist" className="join">
+        <div role="tablist" className="flex flex-wrap gap-2">
           {["email", "linkedin"].map((c) => (
-            <button key={c} role="tab" aria-selected={channel === c} className={`btn btn-sm join-item gap-1 ${channel === c ? "btn-primary" : "btn-ghost bg-base-200"}`} onClick={() => setChannel(c)} disabled={busy}>
+            <button key={c} role="tab" aria-selected={channel === c} className={`${CONTROL} ${channel === c ? CONTROL_ON : CONTROL_OFF} disabled:opacity-50`} onClick={() => setChannel(c)} disabled={busy}>
               {c === "email" ? <Mail className="h-4 w-4" /> : <Linkedin className="h-4 w-4" />} Move to {CONTACT_ROUTE_LABELS[c]}
             </button>
           ))}
         </div>
         <label className="form-control">
-          <span className="label-text text-xs mb-1">{channel === "email" ? "Email address" : "LinkedIn profile link"}</span>
+          <span className="mb-1 text-xs font-semibold text-base-content/70">{channel === "email" ? "Email address" : "LinkedIn profile link"}</span>
           <input
-            className="input input-bordered input-sm"
+            className="h-9 w-full rounded-lg border border-base-300 bg-base-100 px-3 text-sm outline-none transition-colors focus:border-primary/50 disabled:opacity-60 [[data-theme=reachly-dark]_&]:bg-base-200"
             placeholder={channel === "email" ? "hr@company.com" : "https://www.linkedin.com/in/name"}
             value={form.address}
             onChange={(e) => setForm({ ...form, address: e.target.value })}
@@ -104,12 +106,12 @@ function NoContactPanel({ item, onMoved }) {
         </label>
         {channel === "linkedin" && (
           <div className="grid gap-2 sm:grid-cols-2">
-            <input className="input input-bordered input-sm" placeholder="Their name (optional)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            <input className="input input-bordered input-sm" placeholder="Their role, e.g. CEO (optional)" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+            <input className="h-9 w-full rounded-lg border border-base-300 bg-base-100 px-3 text-sm outline-none transition-colors focus:border-primary/50 disabled:opacity-60 [[data-theme=reachly-dark]_&]:bg-base-200" placeholder="Their name (optional)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <input className="h-9 w-full rounded-lg border border-base-300 bg-base-100 px-3 text-sm outline-none transition-colors focus:border-primary/50 disabled:opacity-60 [[data-theme=reachly-dark]_&]:bg-base-200" placeholder="Their role, e.g. CEO (optional)" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           </div>
         )}
         <div className="flex justify-end">
-          <button className="btn btn-primary btn-sm gap-1" disabled={busy || !form.address.trim()} onClick={move}>
+          <button className={`${CONTROL} ${CONTROL_ON} disabled:opacity-50`} disabled={busy || !form.address.trim()} onClick={move}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Move and write the {channel === "email" ? "email" : "LinkedIn message"}
           </button>
         </div>
@@ -139,17 +141,17 @@ function Editor({ item, isCompany, campaignId, busy, onGenerate, onSave }) {
   const tooLong = channel === "linkedin" && draft.content.length > LINKEDIN_MAX;
 
   return (
-    <div className="rounded-xl border border-base-300 bg-base-100 p-4 space-y-4">
+    <div className="rounded-2xl border border-base-300 bg-base-100 shadow-[0_1px_2px_rgba(16,24,40,0.04)] [[data-theme=reachly-dark]_&]:bg-base-200 p-5 space-y-4">
       <header className="flex flex-wrap items-start gap-3">
         <div className="flex-1 min-w-[12rem]">
-          <h3 className="font-semibold">{leadLabel(lead, isCompany)}</h3>
+          <h3 className="text-[15px] font-bold tracking-tight">{leadLabel(lead, isCompany)}</h3>
           <p className="text-xs text-base-content/60">
             {isCompany
               ? `Hiring for: ${jobsOf(lead).map((j) => j.title).filter(Boolean).slice(0, 4).join(", ") || "—"}`
               : [lead.title, lead.company].filter(Boolean).join(" · ") || lead.url}
           </p>
         </div>
-        <span className={`badge badge-sm ${STATE[stateOf(item)].badge}`}>{STATE[stateOf(item)].label}</span>
+        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATE[stateOf(item)].badge}`}>{STATE[stateOf(item)].label}</span>
       </header>
 
       {notReady ? (
@@ -168,15 +170,15 @@ function Editor({ item, isCompany, campaignId, busy, onGenerate, onSave }) {
           <div className="flex flex-wrap gap-2">
             {isCompany ? (
               <>
-                <button className="btn btn-primary btn-sm gap-1" disabled={busy} onClick={() => onGenerate(lead, "email")}>
+                <button className={`${CONTROL} ${CONTROL_ON} disabled:opacity-50`} disabled={busy} onClick={() => onGenerate(lead, "email")}>
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />} Write an email
                 </button>
-                <button className="btn btn-outline btn-sm gap-1" disabled={busy || !research?.decisionMakers?.length} onClick={() => onGenerate(lead, "linkedin")} title={research?.decisionMakers?.length ? "" : "No decision-maker found in Research"}>
+                <button className={`${CONTROL} ${CONTROL_OFF} disabled:opacity-50`} disabled={busy || !research?.decisionMakers?.length} onClick={() => onGenerate(lead, "linkedin")} title={research?.decisionMakers?.length ? "" : "No decision-maker found in Research"}>
                   <Linkedin className="h-4 w-4" /> Write a LinkedIn note
                 </button>
               </>
             ) : (
-              <button className="btn btn-primary btn-sm gap-1" disabled={busy} onClick={() => onGenerate(lead)}>
+              <button className={`${CONTROL} ${CONTROL_ON} disabled:opacity-50`} disabled={busy} onClick={() => onGenerate(lead)}>
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Write message
               </button>
             )}
@@ -186,13 +188,13 @@ function Editor({ item, isCompany, campaignId, busy, onGenerate, onSave }) {
         <div className="space-y-3">
           {isCompany && (
             <div className="flex flex-wrap items-end gap-3">
-              <div role="tablist" className="join">
+              <div role="tablist" className="flex flex-wrap gap-2">
                 {["email", "linkedin"].map((c) => (
                   <button
                     key={c}
                     role="tab"
                     aria-selected={channel === c}
-                    className={`btn btn-xs join-item gap-1 ${channel === c ? "btn-primary" : "btn-ghost bg-base-200"}`}
+                    className={`${CONTROL} h-8 px-3 text-xs ${channel === c ? CONTROL_ON : CONTROL_OFF} disabled:opacity-50`}
                     disabled={busy || locked || channel === c || (c === "linkedin" && !research?.decisionMakers?.length)}
                     onClick={() => onGenerate(lead, c)}
                     title={c === "linkedin" && !research?.decisionMakers?.length ? "No decision-maker found in Research" : `Rewrite as ${c}`}
@@ -202,9 +204,9 @@ function Editor({ item, isCompany, campaignId, busy, onGenerate, onSave }) {
                 ))}
               </div>
               <label className="form-control flex-1 min-w-[14rem]">
-                <span className="label-text text-xs mb-1">{channel === "email" ? "To (email address)" : "To (LinkedIn profile)"}</span>
+                <span className="mb-1 text-xs font-semibold text-base-content/70">{channel === "email" ? "To (email address)" : "To (LinkedIn profile)"}</span>
                 <input
-                  className="input input-bordered input-sm"
+                  className="h-9 w-full rounded-lg border border-base-300 bg-base-100 px-3 text-sm outline-none transition-colors focus:border-primary/50 disabled:opacity-60 [[data-theme=reachly-dark]_&]:bg-base-200"
                   placeholder={channel === "email" ? "name@company.com" : "https://www.linkedin.com/in/…"}
                   value={draft.recipient}
                   disabled={locked}
@@ -215,21 +217,21 @@ function Editor({ item, isCompany, campaignId, busy, onGenerate, onSave }) {
           )}
           {channel === "email" && (
             <label className="form-control">
-              <span className="label-text text-xs mb-1">Subject</span>
-              <input className="input input-bordered input-sm" value={draft.subject} disabled={locked} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
+              <span className="mb-1 text-xs font-semibold text-base-content/70">Subject</span>
+              <input className="h-9 w-full rounded-lg border border-base-300 bg-base-100 px-3 text-sm outline-none transition-colors focus:border-primary/50 disabled:opacity-60 [[data-theme=reachly-dark]_&]:bg-base-200" value={draft.subject} disabled={locked} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
             </label>
           )}
           <label className="form-control">
-            <span className="label-text text-xs mb-1 flex justify-between">
+            <span className="mb-1 text-xs font-semibold text-base-content/70 flex justify-between">
               <span>Message</span>
               {channel === "linkedin" && (
-                <span className={tooLong ? "text-error" : "text-base-content/50"}>
+                <span className={`tabular-nums ${tooLong ? "text-error" : "text-base-content/60"}`}>
                   {draft.content.length}/{LINKEDIN_MAX}
                 </span>
               )}
             </span>
             <textarea
-              className="textarea textarea-bordered text-sm leading-relaxed min-h-[14rem]"
+              className="min-h-[14rem] w-full rounded-lg border border-base-300 bg-base-100 p-3 text-sm leading-relaxed outline-none transition-colors focus:border-primary/50 disabled:opacity-60 [[data-theme=reachly-dark]_&]:bg-base-200"
               value={draft.content}
               disabled={locked}
               onChange={(e) => setDraft({ ...draft, content: e.target.value })}
@@ -240,21 +242,21 @@ function Editor({ item, isCompany, campaignId, busy, onGenerate, onSave }) {
           )}
           {!locked && (
             <div className="flex flex-wrap justify-end gap-2">
-              <button className="btn btn-ghost btn-sm gap-1" disabled={busy} onClick={() => onGenerate(lead, isCompany ? channel : undefined)}>
+              <button className={`${CONTROL} ${CONTROL_OFF} disabled:opacity-50`} disabled={busy} onClick={() => onGenerate(lead, isCompany ? channel : undefined)}>
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />} Rewrite
               </button>
               {dirty && (
-                <button className="btn btn-outline btn-sm gap-1" disabled={busy} onClick={() => onSave(message, draft)}>
+                <button className={`${CONTROL} ${CONTROL_OFF} disabled:opacity-50`} disabled={busy} onClick={() => onSave(message, draft)}>
                   <Save className="h-4 w-4" /> Save
                 </button>
               )}
               {message.status === "approved" && !dirty ? (
-                <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => onSave(message, {}, "draft")}>
+                <button className={`${CONTROL} ${CONTROL_OFF} disabled:opacity-50`} disabled={busy} onClick={() => onSave(message, {}, "draft")}>
                   Back to draft
                 </button>
               ) : (
                 <button
-                  className="btn btn-primary btn-sm gap-1"
+                  className={`${CONTROL} ${CONTROL_ON} disabled:opacity-50`}
                   disabled={busy || tooLong || !draft.content.trim() || (isCompany && !draft.recipient.trim())}
                   onClick={() => onSave(message, dirty ? draft : {}, "approved")}
                 >
@@ -272,7 +274,6 @@ function Editor({ item, isCompany, campaignId, busy, onGenerate, onSave }) {
 /** Messages step: one AI message per lead, reviewed and approved before anything is sent. */
 export default function MessageReview({ campaignId, platform }) {
   const isCompany = PLATFORM_KIND[platform] === "company";
-  const [items, setItems] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [filter, setFilter] = useState("all");
   const searchParams = useSearchParams();
@@ -280,21 +281,25 @@ export default function MessageReview({ campaignId, platform }) {
   const [busyIds, setBusyIds] = useState(new Set());
   const [batch, setBatch] = useState(null);
 
-  const load = useCallback(async () => {
-    const res = await fetch(`/api/sales/messages?campaignId=${campaignId}&platform=${platform}`);
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error);
-    setItems(data.items);
-    setSelectedId((id) => id || data.items[0]?.lead.id || null);
-  }, [campaignId, platform]);
+  // The step's messages, cached per campaign and platform (docs/ai-hiring/21 §9)
+  const [data, setData, , messagesQuery] = useSalesData(salesKeys.messages(campaignId, platform), `/api/sales/messages?campaignId=${campaignId}&platform=${platform}`, {
+    enabled: Boolean(campaignId && platform),
+  });
+  const failed = messagesQuery.isError;
+  const items = useMemo(() => (data ? data.items || [] : failed ? [] : null), [data, failed]);
+  // A written or saved message goes into the cached copy, so it is still there when you come back
+  const setItems = useCallback((update) => setData((prev) => (prev ? { ...prev, items: update(prev.items || []) } : prev)), [setData]);
 
+  // The first lead is selected once the list is there
+  const firstId = data?.items?.[0]?.lead.id || null;
   useEffect(() => {
-    setItems(null);
-    load().catch((err) => {
-      toast.error(err.message || "Could not load messages");
-      setItems([]);
-    });
-  }, [load]);
+    setSelectedId((id) => id || firstId);
+  }, [firstId]);
+
+  const loadError = messagesQuery.error;
+  useEffect(() => {
+    if (loadError) toast.error(loadError.message || "Could not load messages");
+  }, [loadError]);
 
   const setBusy = (id, on) =>
     setBusyIds((prev) => {
@@ -394,12 +399,18 @@ export default function MessageReview({ campaignId, platform }) {
   if (!items) {
     return (
       <div className="flex justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        <span className="loading loading-spinner loading-md text-primary" />
       </div>
     );
   }
   if (!items.length) {
-    return <p className="text-sm text-base-content/60 rounded-lg border border-dashed border-base-300 bg-base-100 p-6 text-center">No leads from this platform yet. Add some in step 2.</p>;
+    return (
+      <div className={`flex flex-col items-center px-6 py-12 text-center ${SURFACE}`}>
+        <IconChip icon={Mail} size="lg" />
+        <p className="mt-4 text-lg font-bold tracking-tight">No leads from this platform yet</p>
+        <p className="mt-1 text-sm text-base-content/70">Add some in step 2.</p>
+      </div>
+    );
   }
 
   const visible = items.filter((it) => (filter === "all" || stateOf(it) === filter) && (!isCompany || sectionOf(it) === section));
@@ -413,9 +424,9 @@ export default function MessageReview({ campaignId, platform }) {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {isCompany && (
-        <div role="tablist" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div role="tablist" className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {SECTIONS.filter((x) => x.value !== "unresearched" || counts.sec_unresearched).map((x) => {
             const Icon = x.icon;
             const active = section === x.value;
@@ -426,29 +437,29 @@ export default function MessageReview({ campaignId, platform }) {
                 aria-selected={active}
                 onClick={() => { setSection(x.value); setSelectedId(null); }}
                 title={x.hint}
-                className={`rounded-xl border p-3 text-left transition-colors ${active ? "border-primary bg-primary/10" : "border-base-300 bg-base-100 hover:border-primary/40"}`}
+                className={`flex flex-col justify-start p-4 text-left ${SURFACE} ${active ? "!border-primary ring-1 ring-primary/30" : ""}`}
               >
-                <span className="flex items-center gap-1.5 text-xs font-medium text-base-content/60"><Icon className="h-3.5 w-3.5" /> {x.label}</span>
-                <span className="mt-1 block text-2xl font-semibold tabular-nums">{counts[`sec_${x.value}`] || 0}</span>
-                <span className="block text-[11px] leading-tight text-base-content/50">{x.hint}</span>
+                <span className="flex items-start justify-between gap-2"><span className="min-w-0 truncate text-[15px] font-bold tracking-tight text-base-content">{x.label}</span><IconChip icon={Icon} size="sm" /></span>
+                <span className="mt-2 block text-2xl font-semibold leading-none tabular-nums text-base-content/80">{counts[`sec_${x.value}`] || 0}</span>
+                <span className="mt-2 block text-xs leading-tight text-base-content/60">{x.hint}</span>
               </button>
             );
           })}
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-2">
           {FILTERS.map((f) => (
-            <button key={f.value} aria-pressed={filter === f.value} className={`filter-chip ${filter === f.value ? "filter-chip-active" : ""}`} onClick={() => setFilter(f.value)}>
-              {f.label} <span className="tabular-nums opacity-70">{counts[f.value]}</span>
+            <button key={f.value} aria-pressed={filter === f.value} className={`${CONTROL} ${filter === f.value ? CONTROL_ON : CONTROL_OFF}`} onClick={() => setFilter(f.value)}>
+              {f.label} <span className={`tabular-nums ${filter === f.value ? "opacity-80" : "text-base-content/60"}`}>{counts[f.value]}</span>
             </button>
           ))}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-sm btn-outline gap-1" disabled={Boolean(batch) || !missingReady} onClick={writeMissing}>
+          <button className={`${CONTROL} ${CONTROL_OFF} disabled:opacity-50`} disabled={Boolean(batch) || !missingReady} onClick={writeMissing}>
             <Sparkles className="h-4 w-4" /> Write {missingReady || ""} missing
           </button>
-          <button className="btn btn-sm btn-primary gap-1" disabled={Boolean(batch) || !counts.draft} onClick={approveDrafts}>
+          <button className={`${CONTROL} ${CONTROL_ON} disabled:opacity-50`} disabled={Boolean(batch) || !counts.draft} onClick={approveDrafts}>
             <Check className="h-4 w-4" /> Approve all drafts
           </button>
         </div>
@@ -461,21 +472,21 @@ export default function MessageReview({ campaignId, platform }) {
       )}
 
       <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
-        <ul className="rounded-xl border border-base-300 bg-base-100 divide-y divide-base-300 max-h-[70vh] overflow-y-auto">
+        <ul className="rounded-2xl border border-base-300 bg-base-100 shadow-[0_1px_2px_rgba(16,24,40,0.04)] [[data-theme=reachly-dark]_&]:bg-base-200 divide-y divide-base-300 max-h-[70vh] overflow-y-auto">
           {visible.map((it) => {
             const active = selected?.lead.id === it.lead.id;
             const Icon = isCompany ? Building2 : User;
             return (
               <li key={it.lead.id}>
                 <button
-                  className={`w-full text-left px-3 py-2.5 flex items-center gap-2 hover:bg-base-200 ${active ? "bg-primary/10" : ""}`}
+                  className={`w-full text-left px-3 py-2.5 flex items-center gap-2 transition-colors ${active ? "bg-primary/[0.07]" : "hover:bg-base-200/60 [[data-theme=reachly-dark]_&]:hover:bg-base-300/30"}`}
                   onClick={() => setSelectedId(it.lead.id)}
                   aria-current={active ? "true" : undefined}
                 >
-                  <Icon className="h-4 w-4 shrink-0 opacity-50" />
+                  <Icon className="h-4 w-4 shrink-0 text-base-content/60" />
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm truncate font-medium">{leadLabel(it.lead, isCompany)}</span>
-                    <span className="block text-xs text-base-content/50 truncate">
+                    <span className="block text-xs text-base-content/60 truncate">
                       {it.message ? `${it.message.channel === "email" ? "Email" : "LinkedIn"} · ${STATE[stateOf(it)].label}` : STATE.none.label}
                     </span>
                   </span>
@@ -484,7 +495,7 @@ export default function MessageReview({ campaignId, platform }) {
               </li>
             );
           })}
-          {!visible.length && <li className="p-4 text-sm text-base-content/50 text-center">Nothing here</li>}
+          {!visible.length && <li className="p-4 text-sm text-base-content/70 text-center">Nothing here</li>}
         </ul>
 
         {selected && isCompany && sectionOf(selected) === "no_contact" ? (

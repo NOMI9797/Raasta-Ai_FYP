@@ -34,13 +34,14 @@ export function PageSpinner() {
 /**
  * Layout for a sales page that is not inside one campaign (campaigns list, inbox, meetings, approvals).
  * `title` and `summary` head the page; `actions` sit on the right of the heading.
+ * `bare`: the dashboard layout of the hiring screens instead: full width, the title only in the top bar.
  */
-export default function SalesPageShell({ title, summary, icon: Icon, activeSection, actions, wide = false, children }) {
+export default function SalesPageShell({ title, summary, icon: Icon, activeSection, actions, wide = false, bare = false, children }) {
   const { ready } = useSalesAccess();
   return (
     <DashboardShell title={title} activeSection={activeSection}>
-      <div className={`space-y-6 p-4 md:p-6 ${wide ? "" : "max-w-7xl"}`}>
-        <PageHeader icon={Icon} title={title} description={summary} actions={actions} />
+      <div className={`space-y-6 p-4 md:p-6 ${bare ? "w-full" : wide ? "" : "max-w-7xl"}`}>
+        {!bare && <PageHeader icon={Icon} title={title} description={summary} actions={actions} />}
         {ready ? children : <PageSpinner />}
       </div>
     </DashboardShell>

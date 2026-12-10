@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Briefcase, Users, Gauge, Star, Mic, Trophy, AlertCircle } from "lucide-react";
+import { useState } from "react";
+import { Briefcase, Users, Gauge, Star, Mic, Trophy, AlertCircle, Filter, CalendarDays, Layers, Globe, ListChecks } from "lucide-react";
 import { jobHref } from "@/libs/hiring/job-tabs";
-import StatTile from "@/components/ui/StatTile";
+import { CONTROL, CONTROL_ON, IconChip, MetricTile, TABLE_HEAD_ROW, TABLE_PANEL, TABLE_ROW } from "@/components/ui/dashboard";
 import { sourceLabel } from "@/components/hiring/sourceLabel";
+import { BarRow, Panel, shortDay } from "./parts";
 
 
 export function useHiringAnalytics() {
@@ -21,34 +23,75 @@ export function useHiringAnalytics() {
   });
 }
 
-// The shared stat tile; `tone` colours the number (theme tokens only).
-function StatCard({ hint, ...props }) {
-  return <StatTile {...props} sub={hint} />;
-}
-
-function Section({ title, children, action }) {
-  return (
-    <section className="bg-base-100 rounded-xl border border-base-300 p-5">
-      <div className="flex items-center justify-between gap-2 mb-4">
-        <h2 className="font-semibold">{title}</h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
 function Skeleton() {
   return (
     <div className="space-y-6" aria-busy="true">
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         {[...Array(5)].map((_, i) => (
-          <div key={i} className="skeleton h-24 rounded-xl" />
+          <div key={i} className="skeleton h-[7.5rem] rounded-2xl" />
         ))}
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="skeleton h-64 rounded-xl" />
-        <div className="skeleton h-64 rounded-xl" />
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="skeleton h-72 rounded-2xl" />
+        <div className="skeleton h-72 rounded-2xl" />
+      </div>
+    </div>
+  );
+}
+
+/** Applications per day: thin bars on a baseline, the day and count shown on hover (or focus). */
+function Timeline({ timeline }) {
+  const [hover, setHover] = useState(null);
+  const max = Math.max(1, ...timeline.map((d) => d.applications));
+  const total = timeline.reduce((n, d) => n + d.applications, 0);
+  const shown = hover != null ? timeline[hover] : null;
+  const ticks = [max, Math.round(max / 2), 0].filter((v, i, a) => a.indexOf(v) === i);
+
+  return (
+    <div>
+      <div className="mb-4 flex items-baseline justify-between gap-3">
+        <p className="text-2xl font-semibold tabular-nums text-base-content/85">
+          {shown ? shown.applications : total}
+          <span className="ml-2 text-xs font-medium text-base-content/55">
+            {shown ? `application${shown.applications === 1 ? "" : "s"} on ${shortDay(shown.date)}` : "in the last 14 days"}
+          </span>
+        </p>
+      </div>
+      <div className="flex gap-3">
+        <div className="flex h-48 flex-col justify-between py-px text-right text-[10px] tabular-nums text-base-content/45" aria-hidden="true">
+          {ticks.map((t) => <span key={t}>{t}</span>)}
+        </div>
+        <div className="relative h-48 flex-1">
+          {/* Recessive grid: top, middle, baseline */}
+          <div className="pointer-events-none absolute inset-0 flex flex-col justify-between" aria-hidden="true">
+            <div className="border-t border-dashed border-base-300/80" />
+            <div className="border-t border-dashed border-base-300/80" />
+            <div className="border-t border-base-300" />
+          </div>
+          <div className="relative flex h-full items-end gap-1.5" role="img" aria-label="Applications per day for the last 14 days" onMouseLeave={() => setHover(null)}>
+            {timeline.map((d, i) => (
+              <button
+                key={d.date}
+                type="button"
+                className="flex h-full flex-1 items-end focus:outline-none"
+                onMouseEnter={() => setHover(i)}
+                onFocus={() => setHover(i)}
+                onBlur={() => setHover(null)}
+                aria-label={`${shortDay(d.date)}: ${d.applications} application${d.applications === 1 ? "" : "s"}`}
+                title={`${d.date}: ${d.applications} application${d.applications === 1 ? "" : "s"}`}
+              >
+                <span
+                  className={`block w-full rounded-t-[4px] transition-colors ${d.applications ? (hover === i ? "bg-primary" : "bg-primary/75") : "bg-base-300"}`}
+                  style={{ height: d.applications ? `${Math.max(4, (d.applications / max) * 100)}%` : "2px" }}
+                />
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="mt-2 flex justify-between pl-6 text-[11px] text-base-content/50">
+        <span>{shortDay(timeline[0]?.date)}</span>
+        <span>{shortDay(timeline.at(-1)?.date)}</span>
       </div>
     </div>
   );
@@ -60,8 +103,8 @@ export default function HiringAnalytics() {
   if (isLoading) return <Skeleton />;
   if (error) {
     return (
-      <div className="alert alert-error" role="alert">
-        <AlertCircle className="h-5 w-5" />
+      <div className="flex items-center gap-2 rounded-2xl border border-error/30 bg-error/[0.06] px-5 py-3 text-sm text-error" role="alert">
+        <AlertCircle className="h-4 w-4 shrink-0" />
         <span>{error.message}</span>
       </div>
     );
@@ -71,11 +114,11 @@ export default function HiringAnalytics() {
 
   if (totals.jobs === 0) {
     return (
-      <div className="text-center py-16 bg-base-100 rounded-xl border border-base-300 shadow-sm">
-        <Briefcase className="h-10 w-10 text-base-content/30 mx-auto mb-3" />
-        <p className="font-semibold">No hiring data yet</p>
-        <p className="text-sm text-base-content/60 mt-1">Create a job and share its apply link to start collecting applicants.</p>
-        <Link href="/dashboard/recruiter/jobs" className="btn btn-primary btn-sm mt-4">
+      <div className={`flex flex-col items-center px-6 py-14 text-center ${TABLE_PANEL}`}>
+        <IconChip icon={Briefcase} size="lg" />
+        <p className="mt-4 text-lg font-bold tracking-tight">No hiring data yet</p>
+        <p className="mx-auto mt-1 max-w-md text-sm text-base-content/70">Create a job and share its apply link to start collecting applicants.</p>
+        <Link href="/dashboard/recruiter/jobs" className={`${CONTROL} ${CONTROL_ON} mt-6`}>
           Go to Jobs
         </Link>
       </div>
@@ -91,157 +134,114 @@ export default function HiringAnalytics() {
     { label: "Hired", value: totals.hired },
   ];
   const funnelMax = Math.max(1, totals.applied);
-  const timelineMax = Math.max(1, ...timeline.map((d) => d.applications));
   const sourceTotal = Math.max(1, sources.reduce((n, s) => n + s.count, 0));
+  const stageMax = Math.max(1, ...stages.map((s) => s.count));
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <StatCard icon={Briefcase} label="Jobs" value={totals.jobs} hint={`${totals.publishedJobs} published`} />
-        <StatCard icon={Users} label="Applicants" value={totals.applied} />
-        <StatCard
-          icon={Gauge}
-          label="Avg. fit score"
-          value={totals.avgFitScore ?? "—"}
-          hint={`${totals.screened} screened`}
-        />
-        <StatCard
-          icon={Star}
-          label="Shortlist rate"
-          value={`${totals.shortlistRate}%`}
-          hint="of screened candidates"
-        />
-        <StatCard
-          icon={Trophy}
-          label="Hired"
-          value={totals.hired}
-          hint={`${totals.hireRate}% of applicants`}
-          tone="text-success"
-        />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <MetricTile icon={Briefcase} label="Jobs" value={totals.jobs} sub={`${totals.publishedJobs} published`} />
+        <MetricTile icon={Users} label="Applicants" value={totals.applied} sub="across all jobs" />
+        <MetricTile icon={Gauge} label="Avg. fit score" value={totals.avgFitScore ?? "—"} sub={`${totals.screened} screened`} />
+        <MetricTile icon={Star} label="Shortlist rate" value={`${totals.shortlistRate}%`} sub="of screened candidates" />
+        <MetricTile icon={Trophy} label="Hired" value={totals.hired} sub={`${totals.hireRate}% of applicants`} />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Section title="Hiring funnel">
-          <ul className="space-y-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <Panel title="Hiring funnel" icon={Filter}>
+          <ul className="space-y-4">
             {funnel.map((step, i) => {
               const prev = i > 0 ? funnel[i - 1].value : null;
               const conversion = prev ? Math.round((step.value / prev) * 100) : null;
               return (
-                <li key={step.label}>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span>{step.label}</span>
-                    <span className="font-medium">
-                      {step.value}
-                      {conversion != null && (
-                        <span className="text-xs text-base-content/50 ml-2">{conversion}% of previous</span>
-                      )}
-                    </span>
-                  </div>
-                  <div className="h-2.5 bg-base-300 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-primary rounded-full transition-all"
-                      style={{ width: `${(step.value / funnelMax) * 100}%` }}
-                    />
-                  </div>
-                </li>
+                <BarRow
+                  key={step.label}
+                  label={step.label}
+                  value={step.value}
+                  extra={conversion != null ? `${conversion}% of previous` : null}
+                  share={(step.value / funnelMax) * 100}
+                  tone={step.label === "Hired" ? "success" : "primary"}
+                />
               );
             })}
           </ul>
-        </Section>
+        </Panel>
 
-        <Section title="Applications, last 14 days">
-          <div className="flex items-end gap-1 h-48" role="img" aria-label="Applications per day for the last 14 days">
-            {timeline.map((d) => (
-              <div key={d.date} className="flex-1 flex flex-col items-center justify-end h-full group">
-                <span className="text-[10px] text-base-content/60 opacity-0 group-hover:opacity-100 mb-1">
-                  {d.applications}
-                </span>
-                <div
-                  className="w-full bg-primary/80 group-hover:bg-primary rounded-t transition-all"
-                  style={{ height: `${Math.max(d.applications ? 4 : 1, (d.applications / timelineMax) * 100)}%` }}
-                  title={`${d.date}: ${d.applications} application${d.applications === 1 ? "" : "s"}`}
-                />
-              </div>
-            ))}
-          </div>
-          <div className="flex justify-between text-[10px] text-base-content/50 mt-2">
-            <span>{timeline[0]?.date}</span>
-            <span>{timeline.at(-1)?.date}</span>
-          </div>
-        </Section>
+        <Panel title="Applications, last 14 days" icon={CalendarDays}>
+          <Timeline timeline={timeline} />
+        </Panel>
 
-        <Section title="Candidates by stage">
-          <div className="grid grid-cols-3 gap-3">
+        <Panel title="Candidates by stage" icon={Layers}>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {stages.map((s) => (
-              <div key={s.stage} className="bg-base-200 rounded-lg p-3 text-center border border-base-300">
-                <p className="text-xl font-bold">{s.count}</p>
-                <p className="text-xs text-base-content/60">{s.label}</p>
+              <div key={s.stage} className="rounded-xl border border-base-300 px-4 py-3">
+                <p className="text-xs font-medium text-base-content/60">{s.label}</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums text-base-content/85">{s.count}</p>
+                <div className="mt-2 h-1 overflow-hidden rounded-full bg-base-200 [[data-theme=reachly-dark]_&]:bg-base-300/60">
+                  <div className="h-full rounded-full bg-primary/70" style={{ width: `${(s.count / stageMax) * 100}%` }} />
+                </div>
               </div>
             ))}
           </div>
-        </Section>
+        </Panel>
 
-        <Section title="Where applicants come from">
+        <Panel title="Where applicants come from" icon={Globe}>
           {sources.length === 0 ? (
-            <p className="text-sm text-base-content/60">No applicants yet.</p>
+            <p className="py-6 text-center text-sm text-base-content/60">No applicants yet.</p>
           ) : (
-            <ul className="space-y-3">
+            <ul className="space-y-4">
               {sources.map((s) => (
-                <li key={s.source}>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span>{s.source === "direct" ? "Apply form" : sourceLabel(s.source)}</span>
-                    <span className="font-medium">
-                      {s.count} <span className="text-xs text-base-content/50">({Math.round((s.count / sourceTotal) * 100)}%)</span>
-                    </span>
-                  </div>
-                  <div className="h-2 bg-base-300 rounded-full overflow-hidden">
-                    <div className="h-full bg-secondary rounded-full" style={{ width: `${(s.count / sourceTotal) * 100}%` }} />
-                  </div>
-                </li>
+                <BarRow
+                  key={s.source}
+                  label={s.source === "direct" ? "Apply form" : sourceLabel(s.source)}
+                  value={s.count}
+                  extra={`${Math.round((s.count / sourceTotal) * 100)}%`}
+                  share={(s.count / sourceTotal) * 100}
+                />
               ))}
             </ul>
           )}
-        </Section>
+        </Panel>
       </div>
 
-      <Section title="By job">
+      <Panel title="By job" icon={ListChecks} bodyClassName="">
         <div className="overflow-x-auto">
-          <table className="table table-sm">
+          <table className="table">
             <thead>
-              <tr>
-                <th>Job</th>
+              <tr className={TABLE_HEAD_ROW}>
+                <th className="pl-5">Job</th>
                 <th className="text-right">Applied</th>
                 <th className="text-right">Shortlisted</th>
                 <th className="text-right">Interviewed</th>
                 <th className="text-right">Hired</th>
-                <th className="text-right">Avg. fit</th>
+                <th className="pr-5 text-right">Avg. fit</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="text-sm tabular-nums">
               {byJob.map((j) => (
-                <tr key={j.jobId} className="hover">
-                  <td>
-                    <Link href={jobHref(j.jobId)} className="link link-hover font-medium">
+                <tr key={j.jobId} className={TABLE_ROW}>
+                  <td className="pl-5">
+                    <Link href={jobHref(j.jobId)} className="font-semibold text-base-content hover:text-primary">
                       {j.title}
                     </Link>
-                    <span className="badge badge-ghost badge-xs ml-2">{j.status}</span>
+                    <span className="ml-2 rounded-full bg-base-200 px-2 py-0.5 text-[11px] font-semibold capitalize text-base-content/70 [[data-theme=reachly-dark]_&]:bg-base-300">{j.status}</span>
                   </td>
                   <td className="text-right">{j.applied}</td>
                   <td className="text-right">{j.shortlisted}</td>
                   <td className="text-right">
                     <span className="inline-flex items-center gap-1">
-                      <Mic className="h-3 w-3 text-base-content/40" />
+                      <Mic className="h-3 w-3 text-base-content/40" aria-hidden="true" />
                       {j.interviewed}
                     </span>
                   </td>
                   <td className="text-right">{j.hired}</td>
-                  <td className="text-right">{j.avgFitScore ?? "—"}</td>
+                  <td className="pr-5 text-right font-semibold">{j.avgFitScore ?? "—"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </Section>
+      </Panel>
     </div>
   );
 }

@@ -58,7 +58,7 @@ const AIResponseColumn = memo(function AIResponseColumn({
       <div className="h-full flex flex-col items-center py-4 bg-base-100">
         <button
           onClick={onToggleCollapse}
-          className="btn btn-ghost btn-sm btn-circle mb-4"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-200 hover:text-base-content disabled:opacity-50 mb-4"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -81,7 +81,7 @@ const AIResponseColumn = memo(function AIResponseColumn({
           <div className="flex items-center gap-1">
             <button
               onClick={onToggleCollapse}
-              className="btn btn-ghost btn-sm btn-circle"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-200 hover:text-base-content disabled:opacity-50"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -114,7 +114,7 @@ const AIResponseColumn = memo(function AIResponseColumn({
                 generateMessage(leadId, aiSettings, selectedLead);
               }}
               disabled={isGenerating}
-              className="btn btn-primary w-full gap-2"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 border-primary bg-primary text-primary-content hover:bg-primary/90 w-full"
             >
               {isGenerating ? (
                 <>
@@ -131,7 +131,7 @@ const AIResponseColumn = memo(function AIResponseColumn({
 
             {/* Current Generated Message */}
             {(generatedMessage || isStreaming) && (
-              <div className="card bg-base-100 border border-base-300">
+              <div className="card rounded-2xl border border-base-300 bg-base-100 shadow-[0_1px_2px_rgba(16,24,40,0.04)] [[data-theme=reachly-dark]_&]:bg-base-200">
                 <div className="card-body p-4">
                   <div className="flex items-center justify-between mb-3">
                     <h3 className="card-title text-sm">
@@ -141,7 +141,7 @@ const AIResponseColumn = memo(function AIResponseColumn({
                       <button
                         onClick={() => copyToClipboard(generatedMessage || "", "current")}
                         disabled={!generatedMessage}
-                        className={`btn btn-ghost btn-xs btn-circle ${
+                        className={`inline-flex h-7 w-7 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-200 hover:text-base-content disabled:opacity-50 ${
                           copiedStates.has("current")
                             ? "text-success bg-success/10"
                             : ""
@@ -156,7 +156,7 @@ const AIResponseColumn = memo(function AIResponseColumn({
                       </button>
                       <button
                         onClick={clearCurrentMessage}
-                        className="btn btn-ghost btn-xs btn-circle text-error hover:text-error"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-error transition-colors hover:bg-error/10 disabled:opacity-50"
                         title="Delete message"
                       >
                         <Trash2 className="h-3 w-3" />
@@ -186,13 +186,13 @@ const AIResponseColumn = memo(function AIResponseColumn({
                   <h3 className="text-sm font-semibold text-base-content">
                     Previous Messages
                   </h3>
-                  <div className="badge badge-outline badge-sm">
+                  <div className="inline-flex items-center rounded-full border border-base-300 px-2 py-px text-[11px] font-medium text-base-content/80">
                     {messageHistory.length - 1}
                   </div>
                 </div>
 
                 {messageHistory.slice(1).map((item) => (
-                  <div key={item.id} className="card bg-base-200 border border-base-300">
+                  <div key={item.id} className="card rounded-xl border border-base-300 bg-base-200/50 [[data-theme=reachly-dark]_&]:bg-base-300/20">
                     <div className="card-body p-3">
                       <div className="text-sm leading-relaxed mb-2">
                         {item.message}
@@ -205,7 +205,7 @@ const AIResponseColumn = memo(function AIResponseColumn({
                         <div className="flex gap-1">
                           <button
                             onClick={() => copyToClipboard(item.message, item.id)}
-                            className={`btn btn-ghost btn-xs btn-circle ${
+                            className={`inline-flex h-7 w-7 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-200 hover:text-base-content disabled:opacity-50 ${
                               copiedStates.has(item.id)
                                 ? "text-success bg-success/10"
                                 : ""
@@ -220,7 +220,7 @@ const AIResponseColumn = memo(function AIResponseColumn({
                           </button>
                           <button
                             onClick={() => deleteMessage(item.id)}
-                            className="btn btn-ghost btn-xs btn-circle text-error hover:text-error"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-error transition-colors hover:bg-error/10 disabled:opacity-50"
                             title="Delete message"
                           >
                             <Trash2 className="h-3 w-3" />
