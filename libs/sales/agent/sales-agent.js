@@ -98,12 +98,16 @@ export async function advanceSalesRun(runId, deps = {}) {
     // Started by the old in-request sales runner, which this agent replaced
     return finishRun(ctx, RUN_STATUS.CANCELLED, "This run was started by the previous sales agent. Start a new one.");
   }
-  const [campaign] = run.campaignId ? await d.database.select().from(campaigns).where(eq(campaigns.id, run.campaignId)).limit(1) : [];
+  // Independent reads at once: the database is in the cloud, so each one waited for the last (docs/ai-hiring/21 §12)
+  const [[campaign], [sender], settings] = await Promise.all([
+    d.database.select().from(campaigns).where(eq(campaigns.id, run.campaignId)).limit(1),
+    d.database.select({ name: users.name }).from(users).where(eq(users.id, run.userId)).limit(1),
+    d.settingsFn(run.userId, { database: d.database }),
+  ]);
   if (!campaign) return finishRun(ctx, RUN_STATUS.FAILED, "The campaign this agent works on no longer exists");
   ctx.campaign = campaign;
-  const [sender] = await d.database.select({ name: users.name }).from(users).where(eq(users.id, run.userId)).limit(1);
   ctx.senderName = sender?.name || null;
-  ctx.settings = await d.settingsFn(run.userId, { database: d.database });
+  ctx.settings = settings;
   ctx.c = d.conversation;
   ctx.emailAllowance = async () => (await allowance(ctx)).email;
 
@@ -123,20 +127,24 @@ export async function advanceSalesRun(runId, deps = {}) {
 
     let state = await loadState(ctx);
     let plan = buildSalesPlan(state, { mode: ctx.mode, config: ctx.config });
-    await prepare(ctx, plan);
-
-    // Plan again on the updated leads, then propose (and in Auto, carry out) the sends
-    state = await loadState(ctx);
-    plan = buildSalesPlan(state, { mode: ctx.mode, config: ctx.config });
-    await proposeSends(ctx, plan);
-
-    state = await loadState(ctx);
-    plan = buildSalesPlan(state, { mode: ctx.mode, config: ctx.config });
+    // Each phase reads everything again only when it had something to do: with the database in the
+    // cloud a reload is a wait of about half a second, and a quiet check used to do three
+    if (hasPrepareWork(plan)) {
+      await prepare(ctx, plan);
+      // Plan again on the updated leads, then propose (and in Auto, carry out) the sends
+      state = await loadState(ctx);
+      plan = buildSalesPlan(state, { mode: ctx.mode, config: ctx.config });
+    }
+    if (plan.sends.length) {
+      await proposeSends(ctx, plan);
+      state = await loadState(ctx);
+      plan = buildSalesPlan(state, { mode: ctx.mode, config: ctx.config });
+    }
     // Research leads to scoring, scoring to writing: keep going straight away while this tick got
     // something done. When nothing moved (an outage, say), the 15-minute sweep tries again.
     const moreToPrepare = plan.research.length + plan.score.length + plan.write.length > 0;
     const moreWork = moreToPrepare || conversationsLeft;
-    ctx.conversations = await conversationCounts(ctx);
+    [ctx.conversations, ctx.pendingApprovals] = await Promise.all([conversationCounts(ctx), pendingApprovalCount(ctx)]);
     await updateSteps(ctx, plan, moreToPrepare);
 
     // The AI's rate limit (Groq free tier) resets within a minute: come back then rather than at the sweep
@@ -177,10 +185,14 @@ export async function advanceSalesRun(runId, deps = {}) {
 
 async function loadState(ctx) {
   const { d, run, campaign } = ctx;
-  const [rows, msgs, acts] = await Promise.all([
+  // All at once (one wait instead of four): leads, messages, actions, leads contacted elsewhere, today's allowance
+  const [rows, msgs, acts, contacted, todayAllowance] = await Promise.all([
     d.database.select().from(leads).where(eq(leads.campaignId, campaign.id)).orderBy(leads.createdAt),
     d.database.select().from(messages).where(eq(messages.campaignId, campaign.id)).orderBy(desc(messages.updatedAt)),
     d.database.select().from(agentActions).where(and(eq(agentActions.agentRunId, run.id), ne(agentActions.status, ACTION_STATUS.SUPERSEDED))),
+    d.database.select({ url: leads.url, name: leads.name, company: leads.company, sourceData: leads.sourceData }).from(leads)
+      .where(and(eq(leads.userId, run.userId), ne(leads.campaignId, campaign.id), eq(leads.messageSent, true))),
+    allowance(ctx),
   ]);
   const latest = new Map();
   for (const m of msgs) if (!latest.has(m.leadId)) latest.set(m.leadId, m);
@@ -191,8 +203,6 @@ async function loadState(ctx) {
   // The same company (or person) already contacted from another campaign of this user
   const keys = rows.map(leadCompanyKey).filter(Boolean);
   const urls = rows.map((l) => l.url);
-  const contacted = await d.database.select({ url: leads.url, name: leads.name, company: leads.company, sourceData: leads.sourceData }).from(leads)
-    .where(and(eq(leads.userId, run.userId), ne(leads.campaignId, campaign.id), eq(leads.messageSent, true)));
   const contactedKeys = new Set(contacted.map(leadCompanyKey).filter((k) => keys.includes(k)));
   const contactedUrls = new Set(contacted.map((l) => l.url).filter((u) => urls.includes(u)));
   const contactedElsewhere = new Set(rows.filter((l) => contactedKeys.has(leadCompanyKey(l)) || contactedUrls.has(l.url)).map((l) => l.id));
@@ -205,7 +215,7 @@ async function loadState(ctx) {
       .map((a) => [a.leadId, a.summary])
   );
 
-  return { leads: rows, messages: latest, actions, contactedElsewhere, researchBlocked, allowance: await allowance(ctx), linkedinReady: Boolean(ctx.account) };
+  return { leads: rows, messages: latest, actions, contactedElsewhere, researchBlocked, allowance: todayAllowance, linkedinReady: Boolean(ctx.account) };
 }
 
 /** LinkedIn profiles this campaign's agent read today (the account's daily safety limit). */
@@ -233,11 +243,13 @@ async function countExecutedToday(ctx, action) {
 async function allowance(ctx) {
   // First emails and follow-ups, sent by the agent or by hand on the Outreach step, share the
   // daily email limit (answers to replies don't count)
-  const emailsToday = await emailsSentToday(ctx.campaign.id, { database: ctx.d.database, now: ctx.d.now() });
+  const [emailsToday, account, invitesToday] = await Promise.all([
+    emailsSentToday(ctx.campaign.id, { database: ctx.d.database, now: ctx.d.now() }),
+    ctx.account ? ctx.d.linkedin.linkedInAllowance(ctx.account.id).catch(() => ({ invites: 0, messages: 0 })) : null,
+    ctx.account ? countExecutedToday(ctx, SALES_ACTION.SEND_INVITE) : 0,
+  ]);
   const out = { email: Math.max(0, ctx.config.dailyEmailCap - emailsToday), invite: 0, linkedinMessage: 0 };
   if (ctx.account) {
-    const account = await ctx.d.linkedin.linkedInAllowance(ctx.account.id).catch(() => ({ invites: 0, messages: 0 }));
-    const invitesToday = await countExecutedToday(ctx, SALES_ACTION.SEND_INVITE);
     out.invite = Math.min(account.invites, Math.max(0, ctx.config.dailyInviteCap - invitesToday));
     out.linkedinMessage = account.messages;
   }
@@ -590,7 +602,9 @@ async function conversationCounts(ctx) {
 
 async function ensureSteps(ctx) {
   const { d, run } = ctx;
-  const existing = await d.database.select({ stepKey: agentSteps.stepKey }).from(agentSteps).where(eq(agentSteps.agentRunId, run.id));
+  const existing = await d.database.select({ stepKey: agentSteps.stepKey, status: agentSteps.status, output: agentSteps.output }).from(agentSteps).where(eq(agentSteps.agentRunId, run.id));
+  // What each step shows now, so updateSteps writes only the ones that change
+  ctx.stepState = new Map(existing.map((s) => [s.stepKey, JSON.stringify([s.status, s.output ?? null])]));
   const have = new Set(existing.map((s) => s.stepKey));
   const missing = SALES_STEPS.map((s, i) => ({ ...s, i })).filter((s) => !have.has(s.key));
   if (missing.length) {
@@ -618,11 +632,21 @@ export function stepStatuses(plan, { searched, hasSearch, moreToPrepare, pending
   };
 }
 
+async function pendingApprovalCount(ctx) {
+  const [{ n }] = await ctx.d.database.select({ n: sql`count(*)::int` }).from(agentActions)
+    .where(and(eq(agentActions.agentRunId, ctx.run.id), eq(agentActions.status, ACTION_STATUS.PENDING)));
+  return n;
+}
+
+/** Whether prepare() has anything to do (it acts only on these lists of the plan). */
+export function hasPrepareWork(plan) {
+  return Boolean(plan.skip.length || plan.research.length || plan.score.length || plan.write.length
+    || plan.staleActions?.length || plan.dropDrafts?.length);
+}
+
 async function updateSteps(ctx, plan, moreToPrepare) {
   const { d, run } = ctx;
-  const [{ n: pendingApprovals }] = await d.database.select({ n: sql`count(*)::int` }).from(agentActions)
-    .where(and(eq(agentActions.agentRunId, run.id), eq(agentActions.status, ACTION_STATUS.PENDING)));
-  ctx.pendingApprovals = pendingApprovals;
+  const pendingApprovals = ctx.pendingApprovals ?? await pendingApprovalCount(ctx);
   const statuses = stepStatuses(plan, {
     searched: Boolean(ctx.findAt || run.results?.lastFindAt),
     hasSearch: Boolean(ctx.config.search?.query || ctx.config.search?.location),
@@ -630,9 +654,11 @@ async function updateSteps(ctx, plan, moreToPrepare) {
     pendingApprovals,
     conversations: ctx.conversations,
   });
-  for (const [key, { status, output }] of Object.entries(statuses)) {
-    await d.database.update(agentSteps).set({ status, output }).where(and(eq(agentSteps.agentRunId, run.id), eq(agentSteps.stepKey, key)));
-  }
+  // Only the steps that changed, all at once (a quiet check used to rewrite all seven, one by one)
+  const changed = Object.entries(statuses).filter(([key, { status, output }]) => ctx.stepState?.get(key) !== JSON.stringify([status, output ?? null]));
+  await Promise.all(changed.map(([key, { status, output }]) =>
+    d.database.update(agentSteps).set({ status, output }).where(and(eq(agentSteps.agentRunId, run.id), eq(agentSteps.stepKey, key)))));
+  for (const [key, { status, output }] of changed) ctx.stepState?.set(key, JSON.stringify([status, output ?? null]));
   const order = SALES_STEPS.map((s) => s.key);
   ctx.currentStep = order.find((k) => statuses[k].status === STEP.AWAITING_APPROVAL)
     || order.find((k) => [STEP.RUNNING, STEP.WAITING].includes(statuses[k].status))
@@ -658,14 +684,17 @@ async function saveRun(ctx, status, plan) {
     ...(ctx.linkedinReplyCheckAt ? { lastLinkedInReplyCheckAt: ctx.linkedinReplyCheckAt } : {}),
   };
   ctx.savedResults = results;
-  await d.database.update(agentRuns)
-    .set({ status, currentStep: ctx.currentStep, results, totalSteps: SALES_STEPS.length, ...(status === RUN_STATUS.COMPLETED ? { completedAt: d.now() } : {}) })
-    .where(and(eq(agentRuns.id, run.id), inArray(agentRuns.status, [RUN_STATUS.QUEUED, RUN_STATUS.RUNNING, RUN_STATUS.WAITING, RUN_STATUS.PAUSED_AT_CHECKPOINT])));
   // Paused while this tick ran: keep the pause, but the counts must match the steps, which were just
-  // updated (the card showed "11 need approval" next to "16 waiting", found by the end-to-end run)
-  await d.database.update(agentRuns)
-    .set({ results, currentStep: ctx.currentStep })
-    .where(and(eq(agentRuns.id, run.id), eq(agentRuns.status, RUN_STATUS.PAUSED)));
+  // updated (the card showed "11 need approval" next to "16 waiting", found by the end-to-end run).
+  // The two updates match different statuses, so at most one changes the row: send them together.
+  await Promise.all([
+    d.database.update(agentRuns)
+      .set({ status, currentStep: ctx.currentStep, results, totalSteps: SALES_STEPS.length, ...(status === RUN_STATUS.COMPLETED ? { completedAt: d.now() } : {}) })
+      .where(and(eq(agentRuns.id, run.id), inArray(agentRuns.status, [RUN_STATUS.QUEUED, RUN_STATUS.RUNNING, RUN_STATUS.WAITING, RUN_STATUS.PAUSED_AT_CHECKPOINT]))),
+    d.database.update(agentRuns)
+      .set({ results, currentStep: ctx.currentStep })
+      .where(and(eq(agentRuns.id, run.id), eq(agentRuns.status, RUN_STATUS.PAUSED))),
+  ]);
 }
 
 async function finishRun(ctx, status, errorMessage, { stuck = null } = {}) {

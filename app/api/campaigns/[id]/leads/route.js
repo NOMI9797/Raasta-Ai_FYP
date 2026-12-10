@@ -4,6 +4,7 @@ import { campaigns, leads, messages } from "@/libs/schema";
 import { eq, and } from "drizzle-orm";
 import { withAuth } from "@/libs/auth-middleware";
 import { detectPlatformFromUrl } from "@/libs/platform-urls";
+import { requestAgentTickForCampaign } from "@/libs/agent/triggers";
 
 // GET /api/campaigns/[id]/leads - Get leads for a campaign (authenticated user)
 export const GET = withAuth(async (request, { params, user }) => {
@@ -260,6 +261,9 @@ export const POST = withAuth(async (request, { params, user }) => {
     } catch (error) {
       console.log(`❌ CACHE REFRESH: Error refreshing cache for campaign ${campaignId}:`, error.message);
     }
+
+    // A sales agent working this campaign starts on the new leads now, not at its next 15-minute check
+    if (insertedLeads.length) await requestAgentTickForCampaign(campaignId);
 
     return NextResponse.json({
       success: true,

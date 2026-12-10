@@ -3,7 +3,10 @@
 // Never throws: a missed tick is caught up by the worker's periodic sweep. Relative imports only.
 import { getRedisClient } from "../redis";
 import { enqueue } from "../hiring/queue";
-import { findActiveRecruiterRun } from "./runs";
+import { and, eq, inArray } from "drizzle-orm";
+import { db } from "../db";
+import { agentRuns } from "../schema";
+import { ACTIVE_RUN_STATUSES, findActiveRecruiterRun } from "./runs";
 
 export const AGENT_ADVANCE_JOB = "agent-advance";
 const DEFAULT_DELAY_MS = 2000;
@@ -19,6 +22,22 @@ export async function requestAgentTick(runId, { delayMs = DEFAULT_DELAY_MS, redi
   } catch (error) {
     console.error("Failed to queue agent tick:", error?.message);
     return { error: true };
+  }
+}
+
+/**
+ * Wake the sales agents working on this campaign (new leads, a new contact). Without it they saw new
+ * leads only at the worker's 15-minute sweep, which looked like the agent was stuck.
+ */
+export async function requestAgentTickForCampaign(campaignId, { database = db, ...options } = {}) {
+  try {
+    const runs = await database.select({ id: agentRuns.id }).from(agentRuns)
+      .where(and(eq(agentRuns.campaignId, campaignId), eq(agentRuns.pipelineType, "sales_operator"), inArray(agentRuns.status, ACTIVE_RUN_STATUSES)));
+    await Promise.all(runs.map((r) => requestAgentTick(r.id, { delayMs: 0, ...options })));
+    return runs.map((r) => r.id);
+  } catch (error) {
+    console.error("Failed to wake the campaign's agent:", error?.message);
+    return [];
   }
 }
 
