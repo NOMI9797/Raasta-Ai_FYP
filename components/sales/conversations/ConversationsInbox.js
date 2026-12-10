@@ -121,7 +121,7 @@ export default function ConversationsInbox({ campaignId: fixedCampaignId = null 
   const [query, setQueryText] = useState("");
   const [syncing, setSyncing] = useState(false);
 
-  // The conversations, cached (docs/ai-hiring/21 §9), and read again every 20 s: replies arrive in the
+  // The conversations, cached (docs/ai-hiring/21 §11), and read again every 20 s: replies arrive in the
   // background. A failed refresh (server restarting, network blip) keeps what's on screen and the next
   // one tries again, instead of showing a runtime error.
   const [data, , reload] = useSalesData(salesKeys.conversations(campaignId), `/api/sales/conversations${campaignId ? `?campaign=${campaignId}` : ""}`, {

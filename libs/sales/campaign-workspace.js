@@ -5,7 +5,7 @@ import { db } from "../db";
 import { agentActions, agentRuns, agentSteps, campaigns, leads, meetings, messages } from "../schema";
 import { ACTIVE_RUN_STATUSES, SALES_PIPELINE } from "../agent/runs";
 import { ACTION_STATUS } from "../agent/actions";
-import { campaignFunnel, campaignNextStep, funnelStages, tabBadges } from "./campaign-summary";
+import { agentStuck, campaignFunnel, campaignNextStep, funnelStages, tabBadges } from "./campaign-summary";
 import { campaignStatus, isLeadFinished } from "./campaign-status";
 
 /** The campaign if this user may open it (admins open every campaign), else null. */
@@ -40,7 +40,7 @@ export async function loadCampaignSummary(campaign, { database = db, now = new D
   const activeRun = runs.find((r) => ACTIVE_RUN_STATUSES.includes(r.status)) || null;
   const steps = activeRun ? await database.select().from(agentSteps).where(inArray(agentSteps.agentRunId, [activeRun.id])).orderBy(agentSteps.stepIndex) : [];
   const counts = campaignFunnel({ leads: leadRows, messages: messageRows, meetings: meetingRows, now });
-  const agent = activeRun ? { status: activeRun.status, mode: activeRun.mode } : null;
+  const agent = activeRun ? { status: activeRun.status, mode: activeRun.mode, stuck: agentStuck(activeRun.results, activeRun.config?.minFitScore ?? 50) } : null;
   const pendingApprovals = pending.length;
 
   // The status as it stands now (the campaigns list stores it; the header shouldn't wait for that)
@@ -51,11 +51,11 @@ export async function loadCampaignSummary(campaign, { database = db, now = new D
     counts,
     byPlatform,
     funnel: funnelStages(counts),
-    next: campaignNextStep(counts, { agent, pendingApprovals }),
+    next: campaignNextStep(counts, { agent, pendingApprovals, lastStop: !activeRun ? runs[0]?.results?.stopReason || null : null }),
     badges: tabBadges(counts, { pendingApprovals }),
     agent: {
       active: activeRun ? { ...activeRun, campaignName: campaign.name, steps } : null,
-      lastRun: activeRun ? null : runs[0] ? { id: runs[0].id, status: runs[0].status, mode: runs[0].mode, completedAt: runs[0].completedAt, createdAt: runs[0].createdAt } : null,
+      lastRun: activeRun ? null : runs[0] ? { id: runs[0].id, status: runs[0].status, mode: runs[0].mode, completedAt: runs[0].completedAt, createdAt: runs[0].createdAt, errorMessage: runs[0].errorMessage, stopReason: runs[0].results?.stopReason || null } : null,
       pendingApprovals,
     },
   };

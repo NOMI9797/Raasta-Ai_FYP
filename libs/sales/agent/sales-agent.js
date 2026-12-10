@@ -18,6 +18,7 @@ import { PROFILE_READS_PER_DAY, readLinkedInProfiles } from "../linkedin-researc
 import { syncLinkedInReplies } from "../linkedin-inbox";
 import { sendSalesEmail, isEmailAddress } from "../send/email";
 import { checkAcceptances, getLinkedInAccount, linkedInAllowance, sendInvites, sendLinkedInMessage } from "../send/linkedin";
+import { agentStuck, stuckReason } from "../campaign-summary";
 import { CONVERSATION_SENDS, DEFAULTS, ROUTE, SALES_ACTION, SALES_PIPELINE, normaliseMode } from "./policy";
 import { LEAD_STAGE, acceptanceCheckDue, buildSalesPlan, isCampaignFinished, keyFor } from "./plan";
 import { scoreLead } from "./scoring";
@@ -147,9 +148,24 @@ export async function advanceSalesRun(runId, deps = {}) {
     const allDone = !moreWork && isCampaignFinished(plan) && ctx.conversations.open === 0 && !ctx.pendingApprovals;
     const firstTimeDone = allDone && !run.results?.allDoneAt;
     if (firstTimeDone) ctx.allDoneAt = d.now().toISOString();
+    // Leads, but none it may write to (all below the minimum fit, say): tell the person once per
+    // situation, not "every lead contacted". A new lead changes the key, so a new dead end is told again.
+    const stuck = moreWork ? null : agentStuck({ counts: plan.counts, pendingApprovals: ctx.pendingApprovals, conversations: ctx.conversations }, ctx.config.minFitScore);
+    ctx.stuckKey = stuck ? `${stuck.total}:${stuck.skipped}:${stuck.needsContact}:${stuck.blocked}` : null;
+    const newlyStuck = stuck && run.results?.stuckKey !== ctx.stuckKey;
+    // Nothing it may send and no search that brings new leads: it stops itself and says why, rather
+    // than waiting forever (owner decision, 10 Dec 2026). A repeating search keeps it waiting instead.
+    const searchesAgain = Boolean((ctx.config.search?.query || ctx.config.search?.location) && ctx.config.repeatSearch);
+    // Blocked leads wait for the person (an account to choose, research to redo), so they keep it waiting
+    if (stuck && !stuck.blocked && !searchesAgain) {
+      ctx.stopReason = { code: "nothing_to_send", text: `Nothing to send: ${stuckReason(stuck)}, so no message was written.` };
+      await saveRun(ctx, RUN_STATUS.WAITING, plan);
+      return finishRun(ctx, RUN_STATUS.COMPLETED, ctx.stopReason.text, { stuck });
+    }
     await saveRun(ctx, RUN_STATUS.WAITING, plan);
     await notifyApprovals(ctx);
-    if (firstTimeDone) await notifyFinished(ctx, plan);
+    if (newlyStuck) await notifyStuck(ctx, stuck);
+    else if (firstTimeDone && !stuck) await notifyFinished(ctx, plan);
     return { runId, counts: plan.counts, more: moreWork, ...ctx.out };
   } catch (error) {
     await finishRun(ctx, RUN_STATUS.FAILED, error.message);
@@ -637,9 +653,11 @@ async function saveRun(ctx, status, plan) {
     conversations: ctx.conversations,
     ...(ctx.findAt ? { lastFindAt: ctx.findAt } : {}),
     ...(ctx.allDoneAt ? { allDoneAt: ctx.allDoneAt } : {}),
+    stuckKey: ctx.stuckKey ?? null,
     ...(ctx.acceptanceCheckAt ? { lastAcceptanceCheckAt: ctx.acceptanceCheckAt } : {}),
     ...(ctx.linkedinReplyCheckAt ? { lastLinkedInReplyCheckAt: ctx.linkedinReplyCheckAt } : {}),
   };
+  ctx.savedResults = results;
   await d.database.update(agentRuns)
     .set({ status, currentStep: ctx.currentStep, results, totalSteps: SALES_STEPS.length, ...(status === RUN_STATUS.COMPLETED ? { completedAt: d.now() } : {}) })
     .where(and(eq(agentRuns.id, run.id), inArray(agentRuns.status, [RUN_STATUS.QUEUED, RUN_STATUS.RUNNING, RUN_STATUS.WAITING, RUN_STATUS.PAUSED_AT_CHECKPOINT])));
@@ -650,12 +668,18 @@ async function saveRun(ctx, status, plan) {
     .where(and(eq(agentRuns.id, run.id), eq(agentRuns.status, RUN_STATUS.PAUSED)));
 }
 
-async function finishRun(ctx, status, errorMessage) {
+async function finishRun(ctx, status, errorMessage, { stuck = null } = {}) {
   const { d, run } = ctx;
-  await d.database.update(agentRuns).set({ status, errorMessage, completedAt: d.now() }).where(eq(agentRuns.id, run.id));
+  // results was just saved by saveRun (ctx.savedResults); add why it stopped
+  const stop = ctx.stopReason ? { results: { ...(ctx.savedResults || run.results || {}), stopReason: ctx.stopReason.code } } : {};
+  await d.database.update(agentRuns).set({ status, errorMessage, completedAt: d.now(), ...stop }).where(eq(agentRuns.id, run.id));
   const open = await d.database.select({ id: agentActions.id }).from(agentActions)
     .where(and(eq(agentActions.agentRunId, run.id), inArray(agentActions.status, [ACTION_STATUS.PENDING, ACTION_STATUS.APPROVED])));
   await supersedeActions(open.map((a) => a.id), `run ${status}`, { database: d.database, now: d.now() });
+  if (stuck) {
+    await notifyStuck(ctx, stuck);
+    return { runId: run.id, finished: status, stopReason: ctx.stopReason.code };
+  }
   await d.notifyFn({
     userId: run.userId,
     type: status === RUN_STATUS.FAILED ? NOTIFICATION_TYPES.AGENT_RUN_FAILED : NOTIFICATION_TYPES.AGENT_RUN_FINISHED,
@@ -675,6 +699,16 @@ async function notifyApprovals(ctx) {
     title: "Sales agent needs your approval",
     body: `${n} message${n === 1 ? "" : "s"} ready to send for ${ctx.campaign.name}.`,
     link: ctx.campaign?.id ? campaignHref(ctx.campaign.id) : SALES_APPROVALS_LINK,
+  });
+}
+
+async function notifyStuck(ctx, stuck) {
+  await ctx.d.notifyFn({
+    userId: ctx.run.userId,
+    type: NOTIFICATION_TYPES.AGENT_NOTHING_TO_SEND,
+    title: "Sales agent stopped: nothing to send",
+    body: `${ctx.campaign.name}: ${stuckReason(stuck)}, so no message was written. Add leads that match the campaign, then start the agent again.`,
+    link: ctx.campaign?.id ? campaignHref(ctx.campaign.id) : SALES_AGENT_LINK,
   });
 }
 

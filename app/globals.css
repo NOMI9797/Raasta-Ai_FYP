@@ -179,3 +179,9 @@ html[data-present="on"] .textarea {
   --sidebar-hover: #18233a;
   --sidebar-muted: #7d879b;
 }
+
+/* A line that just arrived in a live list (the sales agent's activity) */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}

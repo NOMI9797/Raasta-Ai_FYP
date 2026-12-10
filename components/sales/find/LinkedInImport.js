@@ -2,9 +2,9 @@
 
 import { useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { FileUp, Info, Loader2, Plus } from "lucide-react";
+import { FileUp, Link2, Loader2, Plus, UserPlus, X } from "lucide-react";
 import { readLinkedInLeadsCsv } from "@/libs/sales/csv";
-import { CONTROL, CONTROL_OFF, CONTROL_ON, TABLE_HEAD_ROW, TABLE_ROW } from "@/components/ui/dashboard";
+import { CONTROL, CONTROL_OFF, CONTROL_ON, IconChip, TABLE_HEAD_ROW, TABLE_PANEL, TABLE_ROW } from "@/components/ui/dashboard";
 
 // Add LinkedIn people to the campaign: paste profile URLs, or upload a CSV
 // (a LinkedIn / Sales Navigator export or your own sheet with a URL column).
@@ -60,36 +60,38 @@ export default function LinkedInImport({ campaignId, onImported }) {
 
   const total = pastedUrls.length + (csvRows?.rows.length || 0);
 
-  return (
-    <div className="space-y-4 rounded-2xl border border-base-300 bg-base-100 p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] [[data-theme=reachly-dark]_&]:bg-base-200">
-      <p className="flex gap-2 text-sm text-base-content/70">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-        LinkedIn leads are people. Add their profile URLs; in the Research step we read their profile and recent posts.
-      </p>
+  const LABEL = "mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-base-content/60";
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <label className="form-control">
-          <span className="mb-1.5 text-sm font-semibold">Paste profile URLs (one per line)</span>
+  return (
+    <section className={TABLE_PANEL} aria-label="Add people">
+      <header className="flex items-center gap-3 border-b border-base-300 bg-base-200/60 px-5 py-3 [[data-theme=reachly-dark]_&]:bg-base-300/30">
+        <IconChip icon={UserPlus} size="sm" />
+        <h2 className="flex-1 text-sm font-bold tracking-tight">Add people</h2>
+      </header>
+
+      <div className="grid gap-5 p-5 md:grid-cols-2">
+        <label className="flex flex-col">
+          <span className={LABEL}><Link2 className="h-3.5 w-3.5" aria-hidden="true" /> Profile URLs, one per line</span>
           <textarea
-            className="h-32 w-full rounded-lg border border-base-300 bg-base-100 p-3 font-mono text-sm outline-none transition-colors focus:border-primary/50 [[data-theme=reachly-dark]_&]:bg-base-200"
+            className="h-36 w-full resize-none rounded-lg border border-base-300 bg-base-100 p-3 font-mono text-[13px] leading-relaxed outline-none transition-colors placeholder:text-base-content/35 focus:border-primary/50 [[data-theme=reachly-dark]_&]:bg-base-200"
             placeholder={"https://www.linkedin.com/in/someone\nhttps://www.linkedin.com/in/someone-else"}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
-          {text && <span className="text-xs text-base-content/60 mt-1">{pastedUrls.length} LinkedIn URL{pastedUrls.length === 1 ? "" : "s"} found</span>}
         </label>
 
         <div className="flex flex-col">
-          <span className="mb-1.5 text-sm font-semibold">Or upload a CSV</span>
+          <span className={LABEL}><FileUp className="h-3.5 w-3.5" aria-hidden="true" /> CSV file</span>
           <button
             type="button"
             onClick={() => fileInput.current?.click()}
-            className="flex min-h-32 flex-1 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-base-300 p-4 text-sm text-base-content/70 transition-colors hover:border-primary/40 hover:bg-primary/[0.03] hover:text-primary"
+            title="Columns: LinkedIn URL (required), name, title, company"
+            className="flex h-36 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-base-300 bg-base-200/30 p-4 text-sm text-base-content/70 transition-colors hover:border-primary/40 hover:bg-primary/[0.03] hover:text-primary [[data-theme=reachly-dark]_&]:bg-base-300/10"
           >
-            <FileUp className="h-6 w-6" />
+            <FileUp className="h-5 w-5" />
             {csvRows ? (
               <>
-                <span className="font-medium text-base-content">{csvRows.fileName}</span>
+                <span className="font-semibold text-base-content">{csvRows.fileName}</span>
                 <span className="text-xs">
                   {csvRows.rows.length} profile{csvRows.rows.length === 1 ? "" : "s"}
                   {csvRows.skipped ? `, ${csvRows.skipped} row${csvRows.skipped === 1 ? "" : "s"} without a LinkedIn URL skipped` : ""}
@@ -97,8 +99,8 @@ export default function LinkedInImport({ campaignId, onImported }) {
               </>
             ) : (
               <>
-                <span>Choose a .csv file</span>
-                <span className="text-xs">Columns: LinkedIn URL (required), name, title, company</span>
+                <span className="font-semibold">Choose a .csv file</span>
+                <span className="text-[11px] text-base-content/50">LinkedIn URL, name, title, company</span>
               </>
             )}
           </button>
@@ -107,9 +109,9 @@ export default function LinkedInImport({ campaignId, onImported }) {
       </div>
 
       {csvRows && (
-        <div className="max-h-56 overflow-x-auto rounded-xl border border-base-300 bg-base-100 [[data-theme=reachly-dark]_&]:bg-base-200">
+        <div className="mx-5 mb-5 max-h-56 overflow-auto rounded-lg border border-base-300">
           <table className="table table-xs">
-            <thead>
+            <thead className="sticky top-0">
               <tr className={TABLE_HEAD_ROW}>
                 <th>Name</th>
                 <th>Title</th>
@@ -123,26 +125,29 @@ export default function LinkedInImport({ campaignId, onImported }) {
                   <td>{r.name || "—"}</td>
                   <td>{r.title || "—"}</td>
                   <td>{r.company || "—"}</td>
-                  <td className="truncate max-w-[16rem] text-base-content/60">{r.url}</td>
+                  <td className="max-w-[16rem] truncate text-base-content/60">{r.url}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {csvRows.rows.length > 50 && <p className="text-xs text-base-content/60 p-2">…and {csvRows.rows.length - 50} more</p>}
+          {csvRows.rows.length > 50 && <p className="p-2 text-xs text-base-content/60">…and {csvRows.rows.length - 50} more</p>}
         </div>
       )}
 
-      <div className="flex justify-end gap-2">
+      <footer className="flex flex-wrap items-center gap-2 border-t border-base-300 bg-base-200/30 px-5 py-3 [[data-theme=reachly-dark]_&]:bg-base-300/10">
+        <span className="mr-auto text-xs tabular-nums text-base-content/55">
+          {total ? `${total} profile${total === 1 ? "" : "s"} ready` : text ? "No LinkedIn URLs found yet" : ""}
+        </span>
         {csvRows && (
-          <button type="button" className={`${CONTROL} ${CONTROL_OFF}`} onClick={() => setCsvRows(null)}>
-            Clear file
+          <button type="button" className={`${CONTROL} ${CONTROL_OFF} h-8 px-3 text-xs`} onClick={() => setCsvRows(null)}>
+            <X className="h-3.5 w-3.5" /> Clear file
           </button>
         )}
-        <button type="button" className={`${CONTROL} ${CONTROL_ON} disabled:cursor-not-allowed disabled:opacity-50`} disabled={!total || saving} onClick={submit}>
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+        <button type="button" className={`${CONTROL} ${CONTROL_ON} h-8 px-3 text-xs disabled:cursor-not-allowed disabled:opacity-50`} disabled={!total || saving} onClick={submit}>
+          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
           Add {total || ""} to campaign
         </button>
-      </div>
-    </div>
+      </footer>
+    </section>
   );
 }

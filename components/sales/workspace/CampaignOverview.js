@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef } from "react";
-import { Bot, CheckCircle2, Hand, History, Play, ShieldCheck } from "lucide-react";
+import { Bot, CheckCircle2, Hand, History, Play, ShieldCheck, Square, UserPlus } from "lucide-react";
 import SalesRunCard from "@/components/sales/agent/SalesRunCard";
 import SalesApprovals from "@/components/sales/agent/SalesApprovals";
 import { CAMPAIGN_STEPS } from "@/libs/sales/stages";
@@ -16,10 +16,6 @@ export const Panel = WorkspacePanel;
 function AgentOff({ lastRun, onLaunch }) {
   return (
     <div className="space-y-4">
-      <p className="text-sm text-base-content/70">
-        The agent runs this campaign&apos;s steps for you: it finds and researches leads, scores them, writes the messages, sends them,
-        answers replies from your knowledge base and books meetings. Everything it does lands in the same tabs you use by hand.
-      </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-xl border border-base-300 bg-base-200/40 p-4 [[data-theme=reachly-dark]_&]:bg-base-300/20">
           <p className="flex items-center gap-1.5 text-sm font-semibold"><ShieldCheck className="h-4 w-4 text-primary" /> Semi-auto</p>
@@ -39,6 +35,31 @@ function AgentOff({ lastRun, onLaunch }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** The agent stopped itself (no lead fits): what happened, why, and how to carry on. */
+function AgentStopped({ lastRun, onAddLeads, onLaunch }) {
+  const when = new Date(lastRun.completedAt || lastRun.createdAt).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return (
+    <section role="alert" className="relative overflow-hidden rounded-2xl border border-warning/40 bg-warning/[0.07] shadow-[0_1px_2px_rgba(16,24,40,0.04)] [[data-theme=reachly-dark]_&]:bg-warning/10">
+      <span className="absolute inset-y-0 left-0 w-1 bg-warning" aria-hidden="true" />
+      <div className="flex flex-wrap items-center gap-4 py-4 pl-6 pr-5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-warning/20 text-warning"><Square className="h-5 w-5" aria-hidden="true" /></span>
+        <div className="min-w-[14rem] flex-1">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-warning">Agent stopped · {when}</p>
+          <p className="text-base font-semibold tracking-tight">No lead fits this campaign, so the agent stopped itself</p>
+          <p className="mt-0.5 text-[13px] leading-snug text-base-content/65">
+            <span className="font-semibold text-base-content/80">Reason: </span>
+            {lastRun.errorMessage || "Nothing to send."} Add leads that fit, then start it again.
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <button type="button" className={`${CONTROL} ${CONTROL_OFF} h-8 px-3 text-xs`} onClick={onAddLeads}><UserPlus className="h-3.5 w-3.5" /> Add leads</button>
+          <button type="button" className={`${CONTROL} ${CONTROL_ON} h-8 px-3 text-xs`} onClick={onLaunch}><Play className="h-3.5 w-3.5" /> Start again</button>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -90,26 +111,34 @@ export default function CampaignOverview({ summary, stepLabels, refreshKey, onCh
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 space-y-6">
         {run ? (
-          <SalesRunCard run={run} stepLabels={stepLabels} onChanged={onChanged} onOpenApprovals={() => document.getElementById("approvals")?.scrollIntoView({ behavior: "smooth" })} />
+          <SalesRunCard
+            run={run}
+            stepLabels={stepLabels}
+            onChanged={onChanged}
+            onAddLeads={() => onSelect("find")}
+            onOpenApprovals={() => document.getElementById("approvals")?.scrollIntoView({ behavior: "smooth" })}
+          />
+        ) : agent.lastRun?.stopReason === "nothing_to_send" ? (
+          <AgentStopped lastRun={agent.lastRun} onAddLeads={() => onSelect("find")} onLaunch={onLaunchAgent} />
         ) : (
           <Panel title="Agent" icon={Bot}>
             <AgentOff lastRun={agent.lastRun} onLaunch={onLaunchAgent} />
           </Panel>
         )}
 
-        {(run || pending > 0) && (
-          <Panel id="approvals" title={pending ? `Waiting for you (${pending})` : "Waiting for you"} icon={Hand}>
+        {pending > 0 && (
+          <Panel id="approvals" title={`Waiting for your approval (${pending})`} icon={Hand}>
             <SalesApprovals campaignId={campaign.id} refreshKey={`${refreshKey}-${pending}`} onCountChange={onCountChange} />
           </Panel>
         )}
       </div>
 
-      <div className="space-y-6">
-        <Panel title="Steps" icon={CheckCircle2}>
+      <div className="space-y-6 lg:sticky lg:top-4 lg:self-start">
+        <Panel title="Campaign progress" icon={CheckCircle2}>
           <StepProgress counts={counts} onSelect={onSelect} />
         </Panel>
         <Panel title="Recent activity" icon={History} action={<button type="button" className={`${CONTROL} ${CONTROL_OFF} h-8 px-3`} onClick={() => onSelect("activity")}>All</button>}>
-          <ActivityFeed campaignId={campaign.id} compact refreshKey={refreshKey} live={Boolean(run)} />
+          <div className="-my-2 max-h-[18rem] overflow-y-auto pr-1"><ActivityFeed campaignId={campaign.id} compact limit={6} refreshKey={refreshKey} live={Boolean(run)} /></div>
         </Panel>
       </div>
     </div>

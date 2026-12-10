@@ -140,7 +140,7 @@ export default function CompanyResearch({ campaignId, platform }) {
   const [batch, setBatch] = useState(null); // { done, total } while "Research all" runs
   const [merging, setMerging] = useState(false);
 
-  // The campaign's leads, cached and shared with Find and Outreach (docs/ai-hiring/21 §9)
+  // The campaign's leads, cached and shared with Find and Outreach (docs/ai-hiring/21 §11)
   const [leadData, setLeadData, load, leadsQuery] = useSalesData(salesKeys.campaignLeads(campaignId), `/api/campaigns/${campaignId}/leads`, { enabled: Boolean(campaignId) });
   const leadsFailed = leadsQuery.isError;
   const leads = useMemo(() => (leadData ? (leadData.leads || []).filter((l) => l.source === platform) : leadsFailed ? [] : null), [leadData, leadsFailed, platform]);

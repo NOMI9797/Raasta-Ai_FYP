@@ -4,7 +4,7 @@
 // (components/QueryProvider.js), the same way as the recruiter screens (components/hiring/hiringQueries.js).
 // A screen you've seen shows its data at once when you come back and refreshes it quietly; screens that
 // need the same data (a campaign's leads on Find, Research and Outreach) share one request
-// (docs/ai-hiring/21 §9).
+// (docs/ai-hiring/21 §11).
 //
 // After a change saved to a sales API, `MarkSalesStale` (mounted in QueryProvider) marks every cached
 // sales screen as out of date without reloading it, so the next screen you open asks again; the screen

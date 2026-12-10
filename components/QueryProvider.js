@@ -75,7 +75,7 @@ const QueryProvider = ({ children }) => {
   return (
     <QueryClientProvider client={queryClient}>
       <ClearCacheOnAccountChange queryClient={queryClient} />
-      {/* After a save to a sales API, cached sales screens are marked out of date (docs/ai-hiring/21 §9) */}
+      {/* After a save to a sales API, cached sales screens are marked out of date (docs/ai-hiring/21 §11) */}
       <MarkSalesStale />
       {children}
       {/* React Query DevTools, only when QUERY_DEVTOOLS=true */}

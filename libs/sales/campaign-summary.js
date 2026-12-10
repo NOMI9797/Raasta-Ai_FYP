@@ -85,7 +85,34 @@ export function funnelStages(c) {
  * @param pendingApprovals the agent's requests waiting for the user
  * @returns {{ tab, title, detail, tone: "action"|"waiting"|"done" }}
  */
-export function campaignNextStep(c, { agent = null, pendingApprovals = 0 } = {}) {
+/**
+ * The agent has leads but none it may write to: every one scored below the minimum fit, has no
+ * contact, or is blocked, and none was contacted. It waits until new leads come in, so the person
+ * must be told plainly (the card, the "Next" line and one notification). Null when not stuck.
+ * `results` is agent_runs.results (counts by lead stage).
+ */
+export function agentStuck(results, minFit = 50) {
+  const c = results?.counts || {};
+  const total = Object.values(c).reduce((n, v) => n + (Number(v) || 0), 0);
+  const skipped = c.skipped || 0;
+  const needsContact = c.needs_contact || 0;
+  const blocked = c.blocked || 0;
+  if (!total || c.done || results?.pendingApprovals || results?.conversations?.open) return null;
+  if (skipped + needsContact + blocked < total) return null;
+  return { total, skipped, needsContact, blocked, minFit };
+}
+
+/** The reason in one sentence, e.g. "1 lead scored below your minimum fit of 50". */
+export function stuckReason(s) {
+  if (!s) return "";
+  return [
+    s.skipped ? `${plural(s.skipped, "lead", "leads")} scored below your minimum fit of ${s.minFit}` : null,
+    s.needsContact ? `${plural(s.needsContact, "company has", "companies have")} no contact` : null,
+    s.blocked ? `${s.blocked} blocked` : null,
+  ].filter(Boolean).join(", ");
+}
+
+export function campaignNextStep(c, { agent = null, pendingApprovals = 0, lastStop = null } = {}) {
   const working = agent && agent.status !== "paused";
   if (pendingApprovals > 0) {
     return { tab: "overview", tone: "action", title: `Review ${plural(pendingApprovals, "request", "requests")} from the agent`, detail: "The agent is waiting for your approval before it sends anything." };
@@ -93,11 +120,20 @@ export function campaignNextStep(c, { agent = null, pendingApprovals = 0 } = {})
   if (c.needsYou > 0) {
     return { tab: "conversations", tone: "action", title: `${plural(c.needsYou, "reply needs", "replies need")} an answer`, detail: working ? "The agent drafts answers from your knowledge base; open the conversation to check." : "Open the conversation and answer it." };
   }
+  // The agent stopped itself because no lead fitted (sales-agent.js): say so until it is started again
+  if (lastStop === "nothing_to_send" && c.leads > 0) {
+    return c.unresearched > 0
+      ? { tab: "overview", tone: "alert", title: "The agent stopped: new leads added, start it again", detail: "It stopped because no lead fitted the campaign. Start it again to research the new leads." }
+      : { tab: "find", tone: "alert", title: "The agent stopped: no lead fits this campaign", detail: "Every lead scored below the minimum fit, so nothing was sent. Add leads that fit, then start the agent again." };
+  }
   if (c.leads === 0) {
     return { tab: "find", tone: "action", title: "Add the first leads", detail: working ? "The agent is searching for leads." : "Import LinkedIn profiles or find companies that are hiring." };
   }
   if (agent?.status === "paused") {
     return { tab: "overview", tone: "action", title: "The agent is paused", detail: "Nothing is sent or answered until you resume it." };
+  }
+  if (working && agent.stuck) {
+    return { tab: "find", tone: "alert", title: "The agent has nothing to send: add leads that fit", detail: `${stuckReason(agent.stuck)}. It continues by itself when new leads come in.` };
   }
   if (working) {
     return { tab: "activity", tone: "waiting", title: "The agent is working on this campaign", detail: `${agent.mode === "autopilot" ? "Auto" : "Semi-auto"} mode. Everything it does is in the Activity tab and on each step.` };

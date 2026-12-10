@@ -138,7 +138,7 @@ export default function KnowledgeBasePage() {
   const [query, setQuery] = useState("");
   const [sampleBusy, setSampleBusy] = useState(false);
 
-  // The knowledge base, cached (docs/ai-hiring/21 §9): coming back shows it at once and refreshes it
+  // The knowledge base, cached (docs/ai-hiring/21 §11): coming back shows it at once and refreshes it
   const [data, , reload, kbQuery] = useSalesData(salesKeys.knowledge, "/api/sales/knowledge");
   const loadError = kbQuery.error;
   useEffect(() => {

@@ -86,7 +86,7 @@ export default function ActivityFeed({ campaignId, source: given = null, compact
   const source = useMemo(() => given || campaignSource(campaignId), [given, campaignId]);
   const [filter, setFilter] = useState("all");
 
-  // The timeline, cached (docs/ai-hiring/21 §9); followed every 15 s while the agent works, and re-read
+  // The timeline, cached (docs/ai-hiring/21 §11); followed every 15 s while the agent works, and re-read
   // when the page asks (refreshKey). A failed first read shows an empty timeline, a failed refresh keeps it.
   const [cached, , reload, feedQuery] = useSalesData(salesKeys.activity(source.url, limit), `${source.url}?limit=${limit}`, {
     refetchInterval: live ? 15000 : false,
@@ -147,7 +147,7 @@ export default function ActivityFeed({ campaignId, source: given = null, compact
       ) : (
         groups.map((g) => (
           <section key={g.label}>
-            <h4 className="sticky top-0 z-[1] bg-base-100 py-1 text-[11px] font-semibold uppercase tracking-wider text-base-content/45">{g.label}</h4>
+            <h4 className="sticky top-0 z-[1] bg-base-100 py-1 [[data-theme=reachly-dark]_&]:bg-base-200 text-[11px] font-semibold uppercase tracking-wider text-base-content/45">{g.label}</h4>
             <ul className="divide-y divide-base-200">
               {g.events.map((e) => <Event key={e.id} e={e} source={source} />)}
             </ul>

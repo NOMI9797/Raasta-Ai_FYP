@@ -17,7 +17,7 @@ const PLATFORM_FLOW = {
 };
 
 export default function SalesSetupPage() {
-  // The checklist, cached like the other sales screens (docs/ai-hiring/21 §9)
+  // The checklist, cached like the other sales screens (docs/ai-hiring/21 §11)
   const [data, , , guidanceQuery] = useSalesData(salesKeys.guidance, "/api/sales/guidance");
   const guidance = data?.guidance || null;
   const error = !guidance && guidanceQuery.error ? guidanceQuery.error.message || "Could not load the setup guide" : null;

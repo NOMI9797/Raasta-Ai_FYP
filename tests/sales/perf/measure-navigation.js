@@ -1,5 +1,5 @@
 // Measures how fast the sales screens open, first visit and revisit, and how long their main APIs take
-// (docs/ai-hiring/21 §9). Run against a running app (npm run dev or npm run serve):
+// (docs/ai-hiring/21 §11). Run against a running app (npm run dev or npm run serve):
 //
 //   RAASTA_EMAIL=you@example.com RAASTA_PASSWORD=... node tests/sales/perf/measure-navigation.js
 //   BASE_URL=http://localhost:8085 (default)   HEADED=1 to watch it
