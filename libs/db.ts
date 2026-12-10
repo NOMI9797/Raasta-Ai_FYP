@@ -20,8 +20,9 @@ const client =
     max: 10,
     // Opening a connection to a cloud database costs about 2 s (TLS and the database's own start-up), a query on
     // an open one about 0.1 s. Closing idle connections after 20 s made most clicks pay that 2 s again, so keep
-    // them for 10 minutes (DB_IDLE_TIMEOUT, seconds) and renew each one every 30 minutes (docs/ai-hiring/21 §8).
-    idle_timeout: Number(process.env.DB_IDLE_TIMEOUT) || 600,
+    // them for 20 minutes (DB_IDLE_TIMEOUT, seconds), longer than the worker's 15-minute sweep so its agent checks
+    // don't reconnect each time, and renew each one every 30 minutes (docs/ai-hiring/21 §8, §12).
+    idle_timeout: Number(process.env.DB_IDLE_TIMEOUT) || 1200,
     max_lifetime: 60 * 30,
     // Drizzle reads `timestamp` columns as UTC, so the session must write them as UTC too. On a
     // database set to local time (e.g. Asia/Karachi) every defaultNow() value was stored hours

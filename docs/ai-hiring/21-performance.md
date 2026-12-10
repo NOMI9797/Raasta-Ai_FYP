@@ -227,3 +227,33 @@ changes of §8 (connections kept open, the signed-in user kept 30 s) already app
 Before, every one of these visits made its requests again and showed a spinner for the whole API time (1 to 2.4 s each).
 `npm run perf:navigation:sales` repeats the measurement (needs `RAASTA_EMAIL` and `RAASTA_PASSWORD`; reads only).
 Tests: `tests/sales/client-cache.test.js` (`npm run test:sales:cache`).
+
+## 12. Sales agent checks in the background worker (10 Dec 2026)
+
+The worker looked stuck: each sales agent check ("tick") took 16-26 s, even when nothing had changed,
+and new leads waited up to 15 minutes. Measured with `tests/sales/perf/agent-tick-queries.js`:
+
+- The database is in the cloud: every round trip waits about 0.23-0.47 s, and a new connection about 2 s
+  (TLS, the database's start-up, its type list).
+- A check made 38-58 queries **one after another**: the campaign, sender and settings one by one; the
+  whole state (leads, messages, actions, leads contacted elsewhere, today's allowance) read three
+  times, each read itself three or four waits; the seven step rows rewritten one by one every time.
+- The connections closed after 10 idle minutes, so the worker's 15-minute check opened new ones.
+- Adding leads didn't wake the agent; it saw them at the next sweep.
+
+Changes (`libs/sales/agent/sales-agent.js`, `libs/agent/triggers.js`, `libs/db.ts`):
+
+| Change | Effect |
+|---|---|
+| Independent reads together (`Promise.all`): campaign + sender + settings; the state in one wait; today's allowance | 4 waits → 1 per state read |
+| The state is read again only after a phase that had work (`hasPrepareWork`, `plan.sends`) | a quiet check reads it once, not three times |
+| Steps written only when their status or output changed, and together | 7 waits → 0 on a quiet check |
+| Pending-approvals and conversation counts together; the two run saves together (they match different statuses) | 4 waits → 2 |
+| `DB_IDLE_TIMEOUT` default 600 → 1200 s | the 15-minute check reuses its connections |
+| `requestAgentTickForCampaign()` when leads are added (`/api/campaigns/[id]/leads`, `/api/leads/scrape/import`) | the agent starts on new leads at once |
+
+Result: a quiet check **16 s → 5 s (38 → 18 queries)**; a check that researches, scores and writes about
+25 % faster. The rest is per lead (each lead's update and its action record), and the LinkedIn browser
+work itself (reading profiles, sending invites, the acceptance check: 30-90 s each), which is LinkedIn's
+pace, not the database's. Moving the database to a region near the server would cut every wait further.
+

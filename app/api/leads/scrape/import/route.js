@@ -5,6 +5,7 @@ import { db } from "@/libs/db";
 import { campaigns, rozeeAccounts } from "@/libs/schema";
 import { enrichRozeeLeadInDb } from "@/libs/lead-rozee-enrichment";
 import { importLeadProfiles } from "@/libs/sales/import-leads";
+import { requestAgentTickForCampaign } from "@/libs/agent/triggers";
 
 /**
  * Import searched profiles / job posts from Find leads into a campaign (libs/sales/import-leads.js:
@@ -37,6 +38,9 @@ export const POST = withAuth(async (request, { user }) => {
     if (!result.inserted.length && !result.jobsAddedToExisting && !result.skipped.length && result.rejected.length) {
       return NextResponse.json({ error: "No importable profiles after validation", rejected: result.rejected }, { status: 400 });
     }
+
+    // A sales agent working this campaign starts on the new leads now, not at its next 15-minute check
+    if (result.inserted.length || result.jobsAddedToExisting) await requestAgentTickForCampaign(campaign.id);
 
     const enrichmentErrors = [];
     if (body?.enrichInserted && result.inserted.length) {
